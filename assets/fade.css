@@ -51,3 +51,6 @@
 /* значки карты и аккордеона не перекрашиваются вместе с блоком */
 .v-fade .leaflet-bar a,.v-fade .vf-dark .leaflet-bar a:not(.btn):not(.chip){color:#2A030C !important;background:#EFE4D6 !important}
 .acc summary::after{color:currentColor !important}
+/* 14.12: у <picture> нет своей высоты (фото внутри стоит absolute), и clip-path на нём обрезал фото целиком — первый экран «Направлений» и «Манифеста» был пустым. Режем само фото. */
+.v-fade picture.vf-cut{clip-path:none!important}
+.v-fade picture.vf-cut > img{clip-path:inset(1px)}
