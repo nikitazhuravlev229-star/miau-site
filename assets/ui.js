@@ -42,7 +42,7 @@
   function el(html) { var t = D.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function certHTML(cls) {
-    return '<div class="cert ' + (cls || '') + '"><div class="cert-l"><img class="cert-em" src="assets/emblem-cream.webp" alt=""></div><span class="cert-div"></span><div class="cert-r"><span class="cert-k">ПОДАРОЧНЫЙ СЕРТИФИКАТ</span><span class="cert-sum" data-c-sum>10\u00a0000\u00a0₽</span><span class="cert-line"><em>для</em><i data-c-for></i></span><span class="cert-foot"><span>№ 0001</span><span>время для себя</span></span></div></div>';
+    return '<div class="cert ' + (cls || '') + '"><div class="cert-l"><img class="cert-em" src="' + (window.MIAU_BASE || '') + 'assets/emblem-cream.webp" alt=""></div><span class="cert-div"></span><div class="cert-r"><span class="cert-k">ПОДАРОЧНЫЙ СЕРТИФИКАТ</span><span class="cert-sum" data-c-sum>10\u00a0000\u00a0₽</span><span class="cert-line"><em>для</em><i data-c-for></i></span><span class="cert-foot"><span>№ 0001</span><span>время для себя</span></span></div></div>';
   }
   MIAU.certHTML = certHTML;
   MIAU.DIRS = DIRS; MIAU.SUMS = SUMS; MIAU.money = money;
@@ -75,8 +75,8 @@
     '<label class="fld" data-tg hidden><span class="bk-l">Ник в Telegram</span><input name="tg" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@username" maxlength="40"><span class="msg"></span></label>' +
     (health ? '<label class="fld"><span class="bk-l">Здоровье — что важно знать мастеру</span><textarea name="health" rows="2" maxlength="300" placeholder="По желанию: беременность, травмы, давление, аллергия на масла"></textarea></label>' : '') +
     '<label class="fld"><span class="bk-l">Комментарий</span><textarea name="comment" rows="3" placeholder="Пожелания, вопросы"></textarea></label>' +
-    '<label class="ok-box"><input type="checkbox" name="consent"><span>Даю <a href="dokumenty.html#soglasie" target="_blank">согласие на обработку персональных данных</a></span></label>' +
-    (health ? '<label class="ok-box" data-hc hidden><input type="checkbox" name="hconsent"><span>Даю <a href="dokumenty.html#zdorovie" target="_blank">согласие на обработку сведений о здоровье</a></span></label>' : '') +
+    '<label class="ok-box"><input type="checkbox" name="consent"><span>Даю <a href="' + (window.MIAU_DOCS || 'dokumenty.html') + '#soglasie" target="_blank">согласие на обработку персональных данных</a></span></label>' +
+    (health ? '<label class="ok-box" data-hc hidden><input type="checkbox" name="hconsent"><span>Даю <a href="' + (window.MIAU_DOCS || 'dokumenty.html') + '#zdorovie" target="_blank">согласие на обработку сведений о здоровье</a></span></label>' : '') +
     '</div>';
   }
 
@@ -121,7 +121,7 @@
       '<div class="bk-hd"><p class="bk-ttl">' + F.title + '</p><button type="button" class="bk-x" aria-label="Закрыть">×</button></div>' +
       '<div class="bk-steps">' + F.steps.map(function () { return '<i></i>'; }).join('') + '</div>' +
       '<form class="bk-bd" novalidate>' + F.steps.join('') +
-      '<div class="bk-done"><img src="assets/emblem-wine.webp" alt=""><p class="bk-q">Заявка у нас</p><p class="body">' + F.done + '</p><dl class="bk-sum" data-sum></dl></div></form>' +
+      '<div class="bk-done"><img src="' + (window.MIAU_BASE || '') + 'assets/emblem-wine.webp" alt=""><p class="bk-q">Заявка у нас</p><p class="body">' + F.done + '</p><dl class="bk-sum" data-sum></dl></div></form>' +
       '<div class="bk-ft"><button type="button" class="bk-back">← Назад</button><button type="button" class="btn btn-wine bk-next">Дальше</button></div></aside>');
     D.body.appendChild(ov); D.body.appendChild(bk);
     state = { kind: kind, i: 0, v: {} };

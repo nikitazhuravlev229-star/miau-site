@@ -128,8 +128,8 @@
     rows = rows.concat([['Имя', v.name], ['Телефон', v.phone], ['Связь', v.channel === 'Telegram' && v.tg ? 'Telegram ' + v.tg : v.channel]]);
     if (v.health) rows.push(['Здоровье', v.health]);
     add('ch-act', '<dl class="ch-sum">' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1] || '—') + '</dd></div>'; }).join('') + '</dl>' +
-      '<label class="ok-box ch-cs"><input type="checkbox" name="consent"><span>Даю <a href="dokumenty.html#soglasie" target="_blank">согласие на обработку персональных данных</a></span></label>' +
-      (v.health ? '<label class="ok-box ch-cs"><input type="checkbox" name="hconsent"><span>Даю <a href="dokumenty.html#zdorovie" target="_blank">согласие на обработку сведений о здоровье</a></span></label>' : '') +
+      '<label class="ok-box ch-cs"><input type="checkbox" name="consent"><span>Даю <a href="' + (window.MIAU_DOCS || 'dokumenty.html') + '#soglasie" target="_blank">согласие на обработку персональных данных</a></span></label>' +
+      (v.health ? '<label class="ok-box ch-cs"><input type="checkbox" name="hconsent"><span>Даю <a href="' + (window.MIAU_DOCS || 'dokumenty.html') + '#zdorovie" target="_blank">согласие на обработку сведений о здоровье</a></span></label>' : '') +
       '<div class="ch-row"><button type="button" class="btn btn-wine" data-send>Отправить заявку</button><button type="button" class="btn" data-redo>Заново</button></div>');
     var a = log.lastChild;
     a.querySelector('[data-redo]').addEventListener('click', function () { lock(a); var k = flow.kind; flow = null; k === 'book' ? startBook() : startCert(); });
