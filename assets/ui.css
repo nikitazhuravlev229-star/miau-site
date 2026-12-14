@@ -106,7 +106,7 @@
 .bk-steps i{flex:1;height:2px;background:rgba(42,3,12,.15);position:relative;overflow:hidden}
 .bk-steps i::after{content:"";position:absolute;inset:0;background:#2A030C;transform:scaleX(0);transform-origin:left;transition:transform .6s cubic-bezier(.19,1,.22,1)}
 .bk-steps i.done::after{transform:none}
-.bk-bd{flex:1;overflow-y:auto;padding:24px 28px 32px;overscroll-behavior:contain}
+.bk-bd{flex:1;min-height:0;overflow-y:auto;padding:24px 28px 32px;overscroll-behavior:contain}
 .bk-step{display:none;flex-direction:column;gap:26px;animation:bkIn .6s cubic-bezier(.19,1,.22,1)}
 .bk-step.cur{display:flex}
 @keyframes bkIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
@@ -297,7 +297,7 @@ article.scr:first-child{border-top:0}
   .svc-ph{height:44svh !important}
   .svc-tx{gap:14px}
   .fl-pan{padding-bottom:40px}
-  [data-cert-live] .cert-ph{height:42svh !important;width:calc(42svh * .8) !important}
+  [data-cert-live] .cert-ph{width:min(100%,33.6svh) !important;height:auto !important;aspect-ratio:4/5}
   .quote-tx{gap:16px}
   /* карта без пустот */
   .map-sec .mapx{height:300px}
@@ -363,7 +363,7 @@ main p.fade[style*="Unbounded"]{font-size:clamp(26px,3.3vw,44px) !important;line
 .ch-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 14px 14px 22px;border-bottom:1px solid rgba(42,3,12,.18)}
 .ch-ttl{font:300 17px/1.2 'Unbounded',sans-serif;margin:0}
 .ch-x{width:40px;height:40px;border-radius:50%;border:1px solid rgba(42,3,12,.35);background:transparent;color:#2A030C;font-size:20px;line-height:1;cursor:pointer}
-.ch-log{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:18px 18px 8px;display:flex;flex-direction:column;gap:10px}
+.ch-log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 18px 8px;display:flex;flex-direction:column;gap:10px}
 .ch-m{max-width:86%;font:400 15px/1.45 'Manrope',sans-serif;border-radius:18px;padding:10px 14px}
 .ch-bot{align-self:flex-start;background:rgba(42,3,12,.07);border-bottom-left-radius:6px}
 .ch-me{align-self:flex-end;background:#2A030C;color:#EFE4D6;border-bottom-right-radius:6px}
@@ -384,7 +384,7 @@ main p.fade[style*="Unbounded"]{font-size:clamp(26px,3.3vw,44px) !important;line
 .ch-wait i:nth-child(2){animation-delay:.15s}.ch-wait i:nth-child(3){animation-delay:.3s}
 @keyframes chDot{50%{opacity:.9}}
 .ch-in{display:flex;align-items:flex-end;gap:8px;padding:10px 12px 6px 18px;border-top:1px solid rgba(42,3,12,.18)}
-.ch-in textarea{flex:1;resize:none;border:0;background:transparent;color:#2A030C;font:400 16px/1.4 'Manrope',sans-serif;padding:9px 0;outline:none;max-height:120px}
+.ch-in textarea{flex:1;min-width:0;resize:none;border:0;background:transparent;color:#2A030C;font:400 16px/1.4 'Manrope',sans-serif;padding:9px 0;outline:none;max-height:120px}
 .ch-in textarea::placeholder{color:rgba(42,3,12,.45)}
 .ch-send{width:40px;height:40px;flex:0 0 40px;border-radius:50%;border:0;background:#2A030C;color:#EFE4D6;display:grid;place-items:center;cursor:pointer}
 .ch-send svg{width:20px;height:20px}
@@ -464,3 +464,17 @@ main p.fade.stmt[style*="Unbounded"]{font-size:clamp(20px,1.7vw,26px) !important
 .price-photo-portrait{max-width:420px}
 @media (max-width:1000px){.price-direction{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.price-intro .draw{max-height:110px}}
+
+
+/* Keep controls within the visible viewport on short phones and with browser toolbars. */
+@media (max-width:640px), (max-height:500px){
+  .ch{max-height:100dvh}
+  .bk{max-height:100dvh}
+  .bk-ft,.ch-note{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .ch-btn{bottom:max(12px,env(safe-area-inset-bottom))}
+}
+@media (max-height:500px){
+  .nav-mob .nav-sheet{padding-top:76px}
+  .bk-hd,.bk-ft{padding-block:10px}
+  .bk-bd{padding-block:12px}
+}
