@@ -1,4 +1,4 @@
-/* МЯУ — интерактив: панель записи и сертификата, направления, лента, сертификат, карта */
+/* MIAU — интерактив: панель записи и сертификата, направления, лента, сертификат, карта */
 (function () {
   var D = document;
   var RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -22,7 +22,7 @@
   function el(html) { var t = D.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function certHTML(cls) {
-    return '<div class="cert ' + (cls || '') + '"><div class="cert-l"><img class="cert-em" src="assets/emblem-myau-cream.webp" alt=""></div><span class="cert-div"></span><div class="cert-r"><span class="cert-k">ПОДАРОЧНЫЙ СЕРТИФИКАТ</span><span class="cert-sum" data-c-sum>10\u00a0000\u00a0₽</span><span class="cert-line"><em>для</em><i data-c-for></i></span><span class="cert-foot"><span>№ 0001</span><span>время для себя</span></span></div></div>';
+    return '<div class="cert ' + (cls || '') + '"><div class="cert-l"><img class="cert-em" src="assets/emblem-cream.webp" alt=""></div><span class="cert-div"></span><div class="cert-r"><span class="cert-k">ПОДАРОЧНЫЙ СЕРТИФИКАТ</span><span class="cert-sum" data-c-sum>10\u00a0000\u00a0₽</span><span class="cert-line"><em>для</em><i data-c-for></i></span><span class="cert-foot"><span>№ 0001</span><span>время для себя</span></span></div></div>';
   }
   MIAU.certHTML = certHTML;
   MIAU.DIRS = DIRS; MIAU.SUMS = SUMS; MIAU.money = money;
@@ -62,7 +62,7 @@
 
   var FLOWS = {
     book: {
-      title: 'Запись в МЯУ',
+      title: 'Запись в MIAU',
       steps: [
         '<div class="bk-step" data-step="what"><p class="bk-q">Что хочется?</p><div><p class="bk-l">Направления — можно несколько</p>' +
         chips('dir', Object.keys(DIRS).map(function (k) { return [k, DIRS[k].name]; }), true) + '</div><div data-svc hidden><p class="bk-l">Услуга</p><div data-svc-list></div></div>' +
@@ -101,7 +101,7 @@
       '<div class="bk-hd"><p class="bk-ttl">' + F.title + '</p><button type="button" class="bk-x" aria-label="Закрыть">×</button></div>' +
       '<div class="bk-steps">' + F.steps.map(function () { return '<i></i>'; }).join('') + '</div>' +
       '<form class="bk-bd" novalidate>' + F.steps.join('') +
-      '<div class="bk-done"><img src="assets/emblem-myau-wine.webp" alt=""><p class="bk-q">Заявка у нас</p><p class="body">' + F.done + '</p><dl class="bk-sum" data-sum></dl></div></form>' +
+      '<div class="bk-done"><img src="assets/emblem-wine.webp" alt=""><p class="bk-q">Заявка у нас</p><p class="body">' + F.done + '</p><dl class="bk-sum" data-sum></dl></div></form>' +
       '<div class="bk-ft"><button type="button" class="bk-back">← Назад</button><button type="button" class="btn btn-wine bk-next">Дальше</button></div></aside>');
     D.body.appendChild(ov); D.body.appendChild(bk);
     state = { kind: kind, i: 0, v: {} };
@@ -243,7 +243,7 @@
     if (MIAU.endpoint) {
       try { fetch(MIAU.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then(function (r) { if (!r.ok) fail(); }).catch(fail); } catch (e) { fail(); }
     }
-    else if (window.console) console.info('МЯУ: заявка собрана, но отправка не подключена (MIAU.endpoint пуст)', payload);
+    else if (window.console) console.info('MIAU: заявка собрана, но отправка не подключена (MIAU.endpoint пуст)', payload);
   }
   function close(instant) {
     if (!bk) return;
@@ -317,7 +317,7 @@
       m.zoomControl.setPosition('bottomright');
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
       m.attributionControl.setPrefix(false);
-      L.marker(LL, { icon: L.divIcon({ className: '', html: '<div class="pin"><i></i><b>МЯУ</b></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), keyboard: false }).addTo(m);
+      L.marker(LL, { icon: L.divIcon({ className: '', html: '<div class="pin"><i></i><b>MIAU</b></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), keyboard: false }).addTo(m);
       if (L.Browser.mobile) m.panBy([60, 0], { animate: false });
     };
     var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { init(e.target); io.unobserve(e.target); } }); }, { rootMargin: '300px' });
