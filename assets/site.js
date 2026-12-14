@@ -39,7 +39,8 @@
   if (!fx) return;
 
   /* 3. Плавная прокрутка (Lenis): только колесо мыши, на телефоне — родной скролл */
-  if (window.Lenis) {
+  /* 14.12: плавная прокрутка Lenis выключена — на тачпадах Mac страница «плыла» и запаздывала. Прокрутка родная. */
+  if (window.Lenis && /[?&]smooth\b/.test(location.search)) {
     var lenis = new Lenis({ lerp: 0.09, anchors: true });
     window.MIAU = window.MIAU || {}; MIAU.lenis = lenis;
     (function raf(t) { lenis.raf(t); requestAnimationFrame(raf); })(performance.now());

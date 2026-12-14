@@ -38,7 +38,7 @@
 }
 
 /* ---------- лента «Массаж и практики» ---------- */
-.rail{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0 clamp(20px,4.5vw,96px) 8px;cursor:grab;-webkit-overflow-scrolling:touch}
+.rail{display:flex;gap:16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding:0 clamp(20px,4.5vw,96px) 8px;cursor:grab;-webkit-overflow-scrolling:touch}
 .rail::-webkit-scrollbar{display:none}
 .rail.drag{cursor:grabbing;scroll-snap-type:none}
 .rail.drag *{pointer-events:none}
@@ -477,4 +477,17 @@ main p.fade.stmt[style*="Unbounded"]{font-size:clamp(20px,1.7vw,26px) !important
   .nav-mob .nav-sheet{padding-top:76px}
   .bk-hd,.bk-ft{padding-block:10px}
   .bk-bd{padding-block:12px}
+}
+
+/* 14.12: жест «назад» тачпада Mac не уводит страницу вбок */
+html,body{overscroll-behavior-x:none}
+/* 14.12: «Направления и цены» на компьютере — фото слева, справа знак, название, описание и таблица услуг; всё по одной верхней линии */
+@media (min-width:1001px){
+  .price-direction{grid-template-columns:minmax(0,5fr) 64px minmax(0,7fr);grid-template-areas:"ph sg tx" "ph sg tb";grid-template-rows:auto 1fr;column-gap:clamp(24px,3vw,48px);row-gap:36px;align-items:start}
+  .price-direction>.price-intro{display:contents}
+  .price-intro>.draw{grid-area:sg;justify-self:center !important;max-height:180px}
+  .price-intro>div{grid-area:tx}
+  .price-intro>.price-photo{grid-area:ph;max-width:none;width:100%;aspect-ratio:4/5;object-fit:cover}
+  .price-intro>.price-photo:not(.price-photo-portrait){aspect-ratio:4/3}
+  .price-direction>div:last-child{grid-area:tb}
 }

@@ -306,11 +306,19 @@
   });
 
   /* ================= направления: панели ================= */
+  var mx = -1, my = -1, scrolledAt = 0;
+  addEventListener('scroll', function () { scrolledAt = Date.now(); }, { passive: true });
+  D.addEventListener('mousemove', function (e) { if (!e.target.closest || !e.target.closest('.dp')) { mx = e.screenX; my = e.screenY; } }, { passive: true });
   [].forEach.call(D.querySelectorAll('.dpanels'), function (wrap) {
     var ps = wrap.querySelectorAll('.dp');
     function on(p) { [].forEach.call(ps, function (x) { x.classList.toggle('on', x === p); x.setAttribute('aria-expanded', x === p ? 'true' : 'false'); }); }
     [].forEach.call(ps, function (p) {
-      p.addEventListener('mouseenter', function () { if (matchMedia('(hover:hover) and (min-width:761px)').matches) on(p); });
+      /* раскрываем только при настоящем движении мыши: при прокрутке страница едет под неподвижным курсором,
+         браузер шлёт «наведение», и панели переключались сами */
+      p.addEventListener('mousemove', function (e) {
+        var moved = e.screenX !== mx || e.screenY !== my; mx = e.screenX; my = e.screenY;
+        if (moved && !p.classList.contains('on') && Date.now() - scrolledAt > 250 && matchMedia('(hover:hover) and (min-width:761px)').matches) on(p);
+      });
       p.addEventListener('click', function (e) { if (!e.target.closest('a,button')) on(p); });
       p.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); on(p); } });
     });
@@ -328,6 +336,8 @@
     prev && prev.addEventListener('click', function () { r.scrollBy({ left: -step(), behavior: 'smooth' }); });
     nxt && nxt.addEventListener('click', function () { r.scrollBy({ left: step(), behavior: 'smooth' }); });
     r.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); upd();
+    /* вертикальная прокрутка колесом/тачпадом над лентой листает страницу, а не ленту (лента — стрелками, перетаскиванием и жестом вбок) */
+    r.addEventListener('wheel', function (e) { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); scrollBy(0, e.deltaY * (e.deltaMode === 1 ? 16 : 1)); } }, { passive: false });
     /* перетаскивание мышью */
     var down = false, sx = 0, sl = 0, moved = 0;
     r.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') return; down = true; moved = 0; sx = e.clientX; sl = r.scrollLeft; });
