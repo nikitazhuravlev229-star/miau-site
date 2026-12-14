@@ -10,6 +10,26 @@
   MIAU.chatEndpoint = MIAU.chatEndpoint || 'https://functions.yandexcloud.net/d4enmgrvq6f5mestu4h1';
   MIAU.endpoint = MIAU.endpoint || MIAU.chatEndpoint;   /* заявки форм и чата идут туда же: функция кладёт их в очередь, сервер пересылает в Telegram */
 
+  MIAU.sendLead = async function (payload) {
+    if (!MIAU.endpoint) return false;
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 20000);
+    try {
+      var response = await fetch(MIAU.endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+        keepalive: true
+      });
+      return response.ok && (await response.json()).ok === true;
+    } catch (error) {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   var DIRS = {
     body: { name: 'BODY Тело', items: ['Йога', 'Массаж', 'Массажные практики'] },
     energy: { name: 'ENERGY Энергия', items: ['Силовая йога', 'Саундхилинг'] },
@@ -179,6 +199,8 @@
   }
   function go(i) {
     var steps = bk.querySelectorAll('.bk-step');
+    var error = bk.querySelector('[role=alert]');
+    if (error) error.hidden = true;
     state.i = Math.max(0, Math.min(i, steps.length - 1));
     [].forEach.call(steps, function (s, k) { s.classList.toggle('cur', k === state.i); });
     [].forEach.call(bk.querySelectorAll('.bk-steps i'), function (s, k) { s.classList.toggle('done', k <= state.i); });
@@ -207,12 +229,14 @@
   }
   function mark(inp, m) { var f = inp.closest('.fld'); f.classList.add('err'); f.querySelector('.msg').textContent = m; }
   function next() {
+    if (!bk || state.pending) return;
+    if (state.done) return close();
     if (!valid()) return;
     var n = bk.querySelectorAll('.bk-step').length;
     if (state.i < n - 1) return go(state.i + 1);
     submit();
   }
-  function submit() {
+  async function submit() {
     var v = state.v, rows = [], sum = '';
     if (state.kind === 'book') {
       rows = [['Направления', v.dir ? v.dir.split(',').map(function (d) { return DIRS[d].name; }).join(', ') : 'Подскажет администратор'], ['Услуги', v.svc ? v.svc.split(',').join(', ') : '—'], ['День', v.date || 'Любой'], ['Время', v.time === 'own' ? (v.owntime || 'Своё — уточним') : (v.time || 'Любое')], ['Специалист', v.master || 'Любой']];
@@ -222,12 +246,6 @@
     }
     rows = rows.concat([['Имя', v.name], ['Телефон', v.phone], ['Связь', v.channel === 'Telegram' ? 'Telegram ' + tgNick(v.tg) : (v.channel || 'Позвонить')]]);
     if (state.kind === 'book' && (v.health || '').trim()) rows.push(['Здоровье', v.health.trim()]);
-    bk.querySelector('[data-sum]').innerHTML = rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1] || '—') + '</dd></div>'; }).join('');
-    [].forEach.call(bk.querySelectorAll('.bk-step'), function (s) { s.classList.remove('cur'); });
-    bk.querySelector('.bk-done').classList.add('cur');
-    bk.querySelector('.bk-steps').style.visibility = 'hidden';
-    bk.querySelector('.bk-back').style.visibility = 'hidden';
-    var nb = bk.querySelector('.bk-next'); nb.textContent = 'Готово'; nb.onclick = function (e) { e.stopImmediatePropagation(); close(); };
     var data = {}; Object.keys(v).forEach(function (k) { if (k !== 'consent' && k !== 'hconsent') data[k] = v[k]; });
     if (data.svc) data.svc = String(data.svc).split(',').join(', ');
     if (v.channel === 'Telegram') data.tg = tgNick(v.tg); else delete data.tg;
@@ -235,15 +253,38 @@
     if (state.kind === 'cert') data.sum = sum || '';                       /* «Своя сумма» → число, а не «own» */
     if (data.time === 'own') { data.time = data.owntime || 'Своё — уточним'; delete data.owntime; }
     var payload = { type: state.kind, source: 'form', data: data, consent: true, page: location.pathname, at: new Date().toISOString() };
-    var fail = function () {                                                 /* заявка не ушла — честно говорим и даём другой путь */
-      var q = bk.querySelector('.bk-done .bk-q'), b = bk.querySelector('.bk-done .body');
-      if (q) q.textContent = 'Заявка не отправилась';
-      if (b) b.textContent = 'Связь подвела. Попробуй ещё раз чуть позже или напиши администратору — контакты на странице «Контакты».';
-    };
-    if (MIAU.endpoint) {
-      try { fetch(MIAU.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then(function (r) { if (!r.ok) fail(); }).catch(fail); } catch (e) { fail(); }
+    var panel = bk;
+    var button = panel.querySelector('.bk-next');
+    var fields = panel.querySelector('form');
+    var back = panel.querySelector('.bk-back');
+    var error = panel.querySelector('[role=alert]');
+    if (!error) {
+      error = D.createElement('p');
+      error.setAttribute('role', 'alert');
+      fields.appendChild(error);
     }
-    else if (window.console) console.info('MIAU: заявка собрана, но отправка не подключена (MIAU.endpoint пуст)', payload);
+    error.hidden = true;
+    fields.inert = true;
+    state.pending = button.disabled = back.disabled = true;
+    button.textContent = 'Отправляем…';
+    var accepted = await MIAU.sendLead(payload);
+    if (bk !== panel) return;
+    fields.inert = false;
+    state.pending = button.disabled = back.disabled = false;
+    if (!accepted) {
+      error.textContent = 'Подтверждение не получено. Проверь соединение и попробуй ещё раз.';
+      error.hidden = false;
+      button.textContent = 'Повторить отправку';
+      fields.scrollTop = fields.scrollHeight;
+      return;
+    }
+    bk.querySelector('[data-sum]').innerHTML = rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1] || '—') + '</dd></div>'; }).join('');
+    [].forEach.call(bk.querySelectorAll('.bk-step'), function (s) { s.classList.remove('cur'); });
+    bk.querySelector('.bk-done').classList.add('cur');
+    bk.querySelector('.bk-steps').style.visibility = 'hidden';
+    bk.querySelector('.bk-back').style.visibility = 'hidden';
+    state.done = true;
+    button.textContent = 'Готово';
   }
   function close(instant) {
     if (!bk) return;

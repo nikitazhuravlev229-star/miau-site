@@ -63,6 +63,7 @@
   }
   function lock(wrap) { if (!wrap.querySelector('.ch-sum')) { wrap.remove(); return; } wrap.classList.add('used'); [].forEach.call(wrap.querySelectorAll('button'), function (b) { b.disabled = true; }); }
   function onChip(e) {
+    if (busy) return;
     var b = e.target.closest('button'); if (!b || b.disabled) return;
     var act = b.closest('.ch-act'); if (!act) return;
     if (b.classList.contains('ch-ok')) {
@@ -140,20 +141,27 @@
     });
     [].forEach.call(a.querySelectorAll('[name=consent],[name=hconsent]'), function (x) { x.addEventListener('change', function (e) { e.target.closest('.ok-box').classList.remove('err'); }); });
   }
-  function submit() {
+  async function submit() {
     var v = flow.v, data = {};
     Object.keys(v).forEach(function (k) { data[k] = Array.isArray(v[k]) ? v[k].join(k === 'dir' ? ',' : ', ') : v[k]; });
     if (flow.kind === 'cert' && /^\d+$/.test(data.sum || '')) data.sum = MIAU.money ? MIAU.money(+data.sum) : data.sum + ' ₽';
     var payload = { type: flow.kind, source: 'chat', data: data, consent: true, page: location.pathname, at: new Date().toISOString() };
-    var ep = MIAU.endpoint;
-    var done = function (ok) {
-      bot(ok ? 'Заявка у администратора. Она свяжется с тобой' + (v.channel && v.channel !== 'Позвонить' ? ' в ' + v.channel : ' по телефону') + ', чтобы подтвердить ' + (flow.kind === 'book' ? 'время.' : 'детали.')
-        : 'Не получилось отправить. Попробуй ещё раз чуть позже или позвони нам — контакты на странице «Контакты».');
-      flow = null; chips([['book', 'Ещё запись'], ['ask', 'Задать вопрос']], 'start');
-    };
-    if (!ep) { if (window.console) console.info('MIAU: заявка из чата собрана, отправка не подключена (MIAU.endpoint пуст)', payload); return done(true); }
-    fetch(ep, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
-      .then(function (r) { done(r.ok); }).catch(function () { done(false); });
+    var kind = flow.kind;
+    busy = true;
+    var wait = add('ch-bot ch-wait', '<i></i><i></i><i></i>');
+    var accepted = typeof MIAU.sendLead === 'function' && await MIAU.sendLead(payload);
+    wait.remove();
+    busy = false;
+    if (!accepted) {
+      bot('Подтверждение не получено. Проверь соединение и попробуй ещё раз. Данные сохранены в этом окне.');
+      return askConsent();
+    }
+    bot('Заявка принята. Администратор свяжется с тобой' +
+      (v.channel && v.channel !== 'Позвонить' ? ' в ' + v.channel : ' по телефону') +
+      ', чтобы подтвердить ' + (kind === 'book' ? 'время.' : 'детали.'));
+    flow = null;
+    history = [];
+    chips([['book', 'Ещё запись'], ['ask', 'Задать вопрос']], 'start');
   }
   function answer(key, val) {
     if (key === 'start') { if (val === 'book') return startBook(); if (val === 'cert') return startCert(); bot('Спрашивай: про направления, услуги, как к нам добраться.'); inp.focus(); return; }
@@ -198,7 +206,31 @@
   function send() {
     var t = inp.value.trim(); if (!t || busy) return;
     inp.value = ''; inp.style.height = 'auto'; me(t);
-    if (flow && flow.wait) return typed(t);
+    if (flow && /^(отмена|отменить|заново|выйти)$/i.test(t)) {
+      flow = null;
+      history = [];
+      inp.placeholder = 'Напиши вопрос';
+      inp.removeAttribute('inputmode');
+      log.querySelectorAll('.ch-act:not(.used)').forEach(function (item) { item.remove(); });
+      bot('Оформление остановлено. Можешь задать вопрос или начать заново.');
+      chips([['book', 'Записаться'], ['cert', 'Подарить сертификат']], 'start');
+      return;
+    }
+    if (flow && flow.wait) {
+      history.pop();
+      if (flow.wait === 'tg' && tgNick(t)) {
+        var option = log.querySelector('[data-key=tg]');
+        if (option) option.closest('.ch-act').remove();
+      }
+      return typed(t);
+    }
+    if (flow && flow.v) {
+      history.pop();
+      bot('Выбери вариант выше или напиши «отмена», чтобы вернуться к вопросам.');
+      return;
+    }
+    log.querySelectorAll('.ch-act:not(.used)').forEach(function (item) { item.remove(); });
+    flow = null;
     ask(t);
   }
   /* текст, набранный в английской раскладке: «rfr dfc pjden» → «как вас зовут» */
@@ -252,7 +284,7 @@
     if (/спасиб/.test(s)) return { reply: 'Пожалуйста! Если что-то ещё — пиши.' };
     var m = match(s);
     if (/запис|записа|хочу на|свобод|окошк/.test(s)) return { action: 'book', dir: m.d, svc: m.svc };
-    if (/сертиф|подар/.test(s)) return { action: 'cert' };
+    if (/сертиф|подар/.test(s)) return { reply: 'Сертификат можно выбрать на сумму или направление. Номиналы и условия есть в разделе «Сертификаты».' };
     if (/адрес|где вы|где наход|добрат|метро|наход/.test(s)) return { reply: 'Мы на Фрунзенской набережной, 46. Карта и как пройти — на странице «Контакты».' };
     if (/сколько (стоит|длит|идёт|идет|по времени)|цен|стоимост|прайс|длительн|сколько времени|сколько час|сколько минут/.test(s)) return { reply: 'Цены и длительность сейчас уточняем. ' + ADMIN + ' А записаться можешь прямо здесь — администратор всё расскажет при подтверждении.' };
     if (/врем|часы|график|работаете|открыт/.test(s)) return { reply: 'Часы работы уточнит администратор. ' + ADMIN };
@@ -273,13 +305,19 @@
   answer = function (key, val) { if (key === 'gobook') { var p = flow && flow.pre; flow = null; return startBook(p); } return _answer(key, val); };
   function ask(t) {
     t = layout(t); /* «rfr dfc pjden» → «как вас зовут», и для нейросети тоже */
+    var direct = t.toLowerCase().replace(/[.!?]+$/, '').trim();
+    if (/^(хочу записаться|записаться|запиши меня)$/.test(direct)) return startBook();
+    if (/^(хочу сертификат|купить сертификат|оформить сертификат)$/.test(direct)) return startCert();
+    if (/^(привет|добрый день|здравствуйте)$/.test(direct)) return bot('Привет! Что тебе подсказать про MIAU?');
     if (!MIAU.chatEndpoint) return act(local(t));
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 16000);
     busy = true; var w = add('ch-bot ch-wait', '<i></i><i></i><i></i>');
-    fetch(MIAU.chatEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-12).map(function (m) { return { role: m.role, content: m.content.replace(/\+?\d[\d\s()-]{8,}\d/g, '[телефон]') }; }) }) })
+    fetch(MIAU.chatEndpoint, { signal: controller.signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-12).map(function (m) { return { role: m.role, content: m.content.replace(/\+?\d[\d\s()-]{8,}\d/g, '[телефон]') }; }) }) })
       .then(function (r) { if (!r.ok) throw 0; return r.json(); })
       .then(function (r) { w.remove(); act(r || {}); })
       .catch(function () { w.remove(); act(local(t)); })
-      .then(function () { busy = false; });
+      .finally(function () { clearTimeout(timer); busy = false; });
   }
 
   /* не мешаем панели записи */
