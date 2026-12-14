@@ -53,6 +53,13 @@ action=book — когда она хочет записаться или ты р
 БАЗА ЗНАНИЙ:
 ${KB}`;
 
+/* сравнение секрета за постоянное время: по скорости ответа его не подобрать */
+function same(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !b) return false;
+  const x = Buffer.from(a), y = Buffer.from(b);
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
 /* простая защита от перебора: не больше 20 запросов в 10 минут с адреса (в пределах одного экземпляра функции) */
 const hits = new Map();
 function limited(ip) {
@@ -217,19 +224,21 @@ async function ackLeads(keys, context) {
 }
 
 module.exports.handler = async function (event, context) {
-  const origin = process.env.ALLOW_ORIGIN || '*';
+  const origin = process.env.ALLOW_ORIGIN || 'https://nikitazhuravlev229-star.github.io';   /* не «*»: чужие сайты не могут пользоваться ассистентом из браузера */
   const H = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json; charset=utf-8' };
   const res = (code, obj) => ({ statusCode: code, headers: H, body: JSON.stringify(obj) });
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: H, body: '' };
   if (event.httpMethod !== 'POST') return res(405, { error: 'method' });
-  const ip = (event.headers && (event.headers['X-Forwarded-For'] || event.headers['x-forwarded-for']) || '').split(',')[0] || 'x';
+  /* IP берём из контекста запроса Yandex Cloud: заголовок X-Forwarded-For посетитель может подделать и обойти лимит */
+  const ip = (event.requestContext && event.requestContext.identity && event.requestContext.identity.sourceIp)
+    || (event.headers && (event.headers['X-Forwarded-For'] || event.headers['x-forwarded-for']) || '').split(',').pop().trim() || 'x';
   let p;
   try { p = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString() : event.body); } catch (e) { return res(400, { error: 'json' }); }
-  const owner = process.env.RELAY_SECRET && (p.secret === process.env.RELAY_SECRET || p.testKey === process.env.RELAY_SECRET);
+  const owner = same(p.secret, process.env.RELAY_SECRET) || same(p.testKey, process.env.RELAY_SECRET);
   if (!owner && limited(ip)) return res(429, { error: 'slow down' });   /* опрос очереди сервером и прогон тестов не съедают лимит посетителей */
   try {
-    if (p.pull || p.ack) { if (!process.env.RELAY_SECRET || p.secret !== process.env.RELAY_SECRET) return res(403, { error: 'secret' }); return res(200, p.ack ? await ackLeads(p.ack, context) : await pullLeads(context)); }
-    if (p.diag) return res(200, await diag(context));
+    if (p.pull || p.ack) { if (!same(p.secret, process.env.RELAY_SECRET)) return res(403, { error: 'secret' }); return res(200, p.ack ? await ackLeads(p.ack, context) : await pullLeads(context)); }
+    if (p.diag) { if (!owner) return res(403, { error: 'secret' }); return res(200, await diag(context)); }   /* проверка связи — только с секретом: иначе любой тратит запросы к модели и видит настройки */
     if (p.messages) return res(200, await chat(p.messages, context));
     if (!p.consent || !p.data || !p.data.phone) return res(400, { error: 'lead' });
     await lead(p, context);
@@ -237,6 +246,7 @@ module.exports.handler = async function (event, context) {
   } catch (e) {
     console.error(e);
     /* причина без ключей и токенов: код ответа и текст ошибки сервиса */
-    return res(502, { error: 'upstream', detail: String(e && e.message || e).replace(/bot\d+:[\w-]+/g, 'bot***').slice(0, 300) });
+    /* подробности сбоя — только владельцу (с секретом); посетителю — без внутренних адресов и названий */
+    return res(502, owner ? { error: 'upstream', detail: String(e && e.message || e).replace(/bot\d+:[\w-]+/g, 'bot***').slice(0, 300) } : { error: 'upstream' });
   }
 };
