@@ -28,6 +28,35 @@
     if (last) last.focus();
   }
 
+  // Выравниваем высоту снимков в каждом ряду, сохраняя исходные пропорции.
+  var mobile = matchMedia('(max-width: 860px)');
+  var grids = Array.from(document.querySelectorAll('.gl-grid'), function (grid) {
+    var photos = Array.from(grid.children);
+    photos.forEach(function (photo) {
+      var thumb = photo.querySelector('img');
+      var width = Number(thumb.getAttribute('width'));
+      var height = Number(thumb.getAttribute('height'));
+      photo.style.setProperty('--photo-ratio', width && height ? width / height : 1);
+    });
+    grid.classList.add('gl-rows');
+    return { grid: grid, photos: photos };
+  });
+  function layoutRows() {
+    var perRow = mobile.matches ? 2 : 3;
+    grids.forEach(function (entry) {
+      var rows = document.createDocumentFragment();
+      for (var i = 0; i < entry.photos.length; i += perRow) {
+        var row = document.createElement('div');
+        row.className = 'gl-row';
+        row.append.apply(row, entry.photos.slice(i, i + perRow));
+        rows.append(row);
+      }
+      entry.grid.replaceChildren(rows);
+    });
+  }
+  layoutRows();
+  mobile.addEventListener('change', layoutRows);
+
   items.forEach(function (it, i) { it.addEventListener('click', function () { open(i); }); });
   box.querySelector('.gl-x').addEventListener('click', close);
   box.querySelector('.gl-prev').addEventListener('click', function () { show(cur - 1); });
