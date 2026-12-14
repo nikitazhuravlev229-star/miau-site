@@ -337,7 +337,7 @@
     nxt && nxt.addEventListener('click', function () { r.scrollBy({ left: step(), behavior: 'smooth' }); });
     r.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); upd();
     /* вертикальная прокрутка колесом/тачпадом над лентой листает страницу, а не ленту (лента — стрелками, перетаскиванием и жестом вбок) */
-    r.addEventListener('wheel', function (e) { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); scrollBy(0, e.deltaY * (e.deltaMode === 1 ? 16 : 1)); } }, { passive: false });
+    r.addEventListener('wheel', function (e) { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 16 : 1), behavior: 'instant' }); }   /* instant: у html стоит плавная прокрутка, и без него страница над лентой «тормозила» */ }, { passive: false });
     /* перетаскивание мышью */
     var down = false, sx = 0, sl = 0, moved = 0;
     r.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') return; down = true; moved = 0; sx = e.clientX; sl = r.scrollLeft; });
