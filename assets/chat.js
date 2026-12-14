@@ -32,7 +32,14 @@
     box.querySelector('.ch-x').addEventListener('click', function () { toggle(false); });
     form.addEventListener('submit', function (e) { e.preventDefault(); send(); });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
-    inp.addEventListener('input', function () { inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 120) + 'px'; });
+    inp.addEventListener('input', function () {
+      /* на шагах анкеты поле принимает только то, что нужно: телефон — маска +7 ___ ___-__-__ (11 цифр), сумма — цифры, имя — до 40 знаков */
+      var w = flow && flow.wait;
+      if (w === 'phone') inp.value = phoneMask(inp.value);
+      else if (w === 'sum') inp.value = inp.value.replace(/\D/g, '').slice(0, 7);
+      else if (w === 'name' || w === 'to') inp.value = inp.value.slice(0, 40);
+      inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 120) + 'px';
+    });
     D.addEventListener('keydown', function (e) { if (e.key === 'Escape' && open) toggle(false); });
     log.addEventListener('click', onChip);
   }
@@ -106,6 +113,18 @@
     flow = { kind: 'cert', v: {} };
     bot('На какую сумму сертификат? Или можно на направление.');
     chips(SUMS.map(function (s) { return [String(s), money(s)]; }).concat([['own', 'Своя сумма'], ['dir', 'На направление']]), 'sum');
+  }
+  function phoneMask(v) {
+    var d = String(v).replace(/\D/g, '');
+    if (!d) return /^\s*\+/.test(v) ? '+' : '';
+    if (d[0] === '8') d = '7' + d.slice(1); else if (d[0] === '9') d = '7' + d; else if (d[0] !== '7') d = '7' + d;
+    d = d.slice(0, 11);
+    var o = '+7';
+    if (d.length > 1) o += ' ' + d.slice(1, 4);
+    if (d.length > 4) o += ' ' + d.slice(4, 7);
+    if (d.length > 7) o += '-' + d.slice(7, 9);
+    if (d.length > 9) o += '-' + d.slice(9, 11);
+    return o;
   }
   function askName() { flow.wait = 'name'; bot('Как к тебе обращаться?'); inp.placeholder = 'Имя'; }
   function askPhone() { flow.wait = 'phone'; bot('Телефон для связи?'); inp.placeholder = '+7 ___ ___-__-__'; inp.setAttribute('inputmode', 'tel'); }
