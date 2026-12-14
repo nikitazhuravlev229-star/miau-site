@@ -196,7 +196,9 @@
     hovered = hit;
     if (!hit) { ibtn.style.display = 'none'; return; }
     var b = hit.live.getBoundingClientRect();
-    ibtn.style.display = 'flex'; ibtn.style.left = Math.max(8, b.left + 12) + 'px'; ibtn.style.top = Math.max(8, b.top + 12) + 'px';
+    var hd = D.querySelector('header'), ht = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0;   /* не залезать на шапку */
+    ibtn.style.display = 'flex'; ibtn.style.left = Math.max(12, b.left + 12) + 'px';
+    ibtn.style.top = Math.min(Math.max(ht + 12, b.top + 12), Math.max(ht + 12, b.bottom - 52)) + 'px';
   }
   function showImg(im, url) {
     im.live.src = url; im.live.removeAttribute('srcset');
