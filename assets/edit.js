@@ -62,7 +62,19 @@
     'img.ed-ch{outline:3px solid rgba(239,228,214,.95)!important;outline-offset:-3px}' +
     '.ed-imgbtn{position:fixed;z-index:2147483000;display:none;font:600 13px/1 Manrope,system-ui,sans-serif;color:#2A030C;background:#EFE4D6;border:0;border-radius:999px;padding:10px 16px;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.3)}' +
     '.ed-help{flex-basis:100%;font-size:12px;line-height:1.5;opacity:.9}' +
-    '.ed-bar a{color:inherit}';
+    '.ed-bar a{color:inherit}' +
+    '.ed-imgbox{position:fixed;z-index:2147483000;display:none;gap:6px}' +
+    '.ed-imgbox button{font:600 13px/1 Manrope,system-ui,sans-serif;color:#2A030C;background:#EFE4D6;border:0;border-radius:999px;padding:10px 16px;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.3)}' +
+    '.ed-pick{position:fixed;inset:0;z-index:2147483001;background:rgba(20,2,6,.97);color:#EFE4D6;font:500 14px/1.4 Manrope,system-ui,sans-serif;display:flex;flex-direction:column}' +
+    '.ed-pick header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 18px;border-bottom:1px solid rgba(239,228,214,.2)}' +
+    '.ed-pick header button{font:inherit;border:1px solid rgba(239,228,214,.5);background:transparent;color:#EFE4D6;border-radius:999px;padding:8px 14px;cursor:pointer}' +
+    '.ed-pick header button[aria-pressed=true]{background:#EFE4D6;color:#2A030C}' +
+    '.ed-pick .g{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;padding:12px 18px 24px;align-content:start}' +
+    '.ed-pick .g button{position:relative;display:block;width:100%;height:0!important;min-height:0!important;padding:0 0 150% 0!important;margin:0;border:0;background:#000;cursor:pointer;overflow:hidden}' +
+    '.ed-pick .g button.h{grid-column:span 2;padding-bottom:66.6%!important}' +
+    '.ed-pick .g img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}' +
+    '.ed-pick .g span{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.65);font-size:11px;padding:1px 5px;border-radius:4px}' +
+    '.ed-pick .g button:hover{outline:3px solid #EFE4D6;outline-offset:-3px}';
   D.head.appendChild(css);
 
   /* ---------- панель ---------- */
@@ -74,7 +86,7 @@
       '<button type="button" class="ed-ghost ed-hlb" aria-pressed="false">Что можно править</button><button type="button" class="ed-ghost ed-hb">?</button>' +
       '<button type="button" class="ed-ghost ed-exit">Выйти</button><span class="ed-msg">Загружаю исходник страницы…</span>' +
       '<span class="ed-help" hidden><b>Текст:</b> кликни и пиши. Enter — готово, Shift+Enter — новая строка в абзаце, Esc — вернуть как было. ' +
-      '<b>Фото:</b> наведи на фото → «Заменить фото» → выбери файл (сожмётся само). ' +
+      '<b>Фото:</b> наведи на фото → «Из фотосессии» (галереи Ольги Халитовой, номер как в галерее) или «С компьютера»; сожмётся само. ' +
       'Правки хранятся в этом браузере, пока не нажмёшь «Опубликовать» — можно обновить страницу или перейти на другую, ничего не пропадёт. ' +
       'Шапка и подвал меняются сразу на всех страницах. Сайт обновляется примерно через минуту после публикации. ' +
       'Тексты окна записи и чата здесь не правятся — их меняет разработчик. ' +
@@ -136,7 +148,7 @@
     var rest = drafts(), back = 0;
     items.forEach(function (it) { var v = rest[dkey(it)]; if (v != null) { it.live.innerHTML = v; mark(it, true); back++; } });
     if (back) refresh();
-    say(back ? 'Восстановлены неопубликованные правки: ' + back + '. Проверь и нажми «Опубликовать».' : items.length ? 'Нажми на любой текст и исправь. Фото — наведи и «Заменить фото». Подсказки — кнопка «?»' + (skipped ? '. Не подключилось фрагментов: ' + skipped + ' (страница на сайте ещё не обновилась или текст собирается скриптом)' : '') : 'Не нашлось текстов для правки — обнови страницу через минуту.');
+    say(back ? 'Восстановлены неопубликованные правки: ' + back + '. Проверь и нажми «Опубликовать».' : items.length ? 'Нажми на любой текст и исправь. Фото — наведи и выбери «Из фотосессии» или «С компьютера». Подсказки — кнопка «?»' + (skipped ? '. Не подключилось фрагментов: ' + skipped + ' (страница на сайте ещё не обновилась или текст собирается скриптом)' : '') : 'Не нашлось текстов для правки — обнови страницу через минуту.');
   }
   function arm(it) {
     var el = it.live;
@@ -170,11 +182,12 @@
   }
 
   /* ---------- замена фото ---------- */
-  var ibtn = D.createElement('button'); ibtn.type = 'button'; ibtn.className = 'ed-imgbtn'; ibtn.textContent = 'Заменить фото';
+  var ibtn = D.createElement('div'); ibtn.className = 'ed-imgbox';
+  ibtn.innerHTML = '<button type="button" data-a="shoot">Из фотосессии</button><button type="button" data-a="file">С компьютера</button>';
   var ifile = D.createElement('input'); ifile.type = 'file'; ifile.accept = 'image/*'; ifile.hidden = true;
   var hovered = null;
   function placeBtn(e) {
-    if (e.target.closest && e.target.closest('.ed-bar, .ed-imgbtn')) return;
+    if (e.target.closest && e.target.closest('.ed-bar, .ed-imgbox, .ed-pick')) return;
     var hit = null;
     for (var i = 0; i < imgs.length; i++) {
       var r = imgs[i].live.getBoundingClientRect();
@@ -183,7 +196,7 @@
     hovered = hit;
     if (!hit) { ibtn.style.display = 'none'; return; }
     var b = hit.live.getBoundingClientRect();
-    ibtn.style.display = 'block'; ibtn.style.left = Math.max(8, b.left + 12) + 'px'; ibtn.style.top = Math.max(8, b.top + 12) + 'px';
+    ibtn.style.display = 'flex'; ibtn.style.left = Math.max(8, b.left + 12) + 'px'; ibtn.style.top = Math.max(8, b.top + 12) + 'px';
   }
   function showImg(im, url) {
     im.live.src = url; im.live.removeAttribute('srcset');
@@ -204,13 +217,49 @@
       im.src = u;
     });
   }
-  ibtn.onclick = function (e) { e.preventDefault(); e.stopPropagation(); if (hovered) { ifile._for = hovered; ifile.value = ''; ifile.click(); } };
-  ifile.onchange = function () {
-    var im = ifile._for, f = ifile.files && ifile.files[0]; if (!im || !f) return;
+  ibtn.onclick = function (e) {
+    var b = e.target.closest('button'); e.preventDefault(); e.stopPropagation(); if (!b || !hovered) return;
+    if (b.dataset.a === 'file') { ifile._for = hovered; ifile.value = ''; ifile.click(); } else pick(hovered);
+  };
+  ifile.onchange = function () { var f = ifile.files && ifile.files[0]; if (ifile._for && f) useImg(ifile._for, f); };
+  /* выбор из фотосессий Ольги Халитовой: список — assets/shoot.json, превью и фото — с сервера галереи */
+  var shoot = null;
+  function pick(im) {
+    ibtn.style.display = 'none';
+    (shoot ? Promise.resolve(shoot) : fetch((window.MIAU_BASE || '') + 'assets/shoot.json?v=' + Date.now()).then(function (r) { return r.json(); }).then(function (j) { return (shoot = j); }))
+      .then(function (j) {
+        var box = D.createElement('div'); box.className = 'ed-pick';
+        box.innerHTML = '<header><strong>Выбери фото</strong>' + j.galleries.map(function (g, i) { return '<button type="button" data-g="' + i + '" aria-pressed="' + (i === 0) + '">' + g.title + '</button>'; }).join('') +
+          '<span style="flex:1"></span><span style="opacity:.7;font-size:12px">Номер на превью — как в галерее</span><button type="button" data-x>Закрыть</button></header><div class="g"></div>';
+        D.body.appendChild(box);
+        var grid = box.querySelector('.g');
+        function show(i) {
+          var g = j.galleries[i];
+          [].forEach.call(box.querySelectorAll('[data-g]'), function (b) { b.setAttribute('aria-pressed', b.dataset.g == i); });
+          grid.innerHTML = g.items.map(function (x) { return '<button type="button" data-k="' + x[1] + '" data-n="' + x[0] + '" data-gi="' + i + '"' + (x[2] === 'h' ? ' class="h"' : '') + '><img loading="lazy" src="' + j.thumb + g.base + x[1] + '.jpg" alt=""><span>И-' + x[0] + '</span></button>'; }).join('');
+          grid.scrollTop = 0;
+        }
+        show(0);
+        function close() { box.remove(); D.removeEventListener('keydown', esc1); }
+        function esc1(e) { if (e.key === 'Escape') close(); }
+        D.addEventListener('keydown', esc1);
+        box.onclick = function (e) {
+          var b = e.target.closest('button'); if (!b) return;
+          if (b.hasAttribute('data-x')) return close();
+          if (b.dataset.g != null) return show(+b.dataset.g);
+          if (b.dataset.k) {
+            var g = j.galleries[+b.dataset.gi], n = b.dataset.n; close(); say('Загружаю И-' + n + ' из фотосессии…');
+            fetch(j.full + g.base + b.dataset.k + '.jpg', { mode: 'cors' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+              .then(function (bl) { useImg(im, bl, 'И-' + n); }, function () { say('Не получилось загрузить фото из галереи (возможно, она уже закрыта — открыта до 11.01.2027). Скачай файл и выбери «С компьютера».'); });
+          }
+        };
+      }, function () { say('Не получилось открыть список фотосессий.'); });
+  }
+  function useImg(im, f, label) {
     say('Сжимаю фото…');
     webp(f).then(function (r) {
       im.next = r; showImg(im, r.url); im.live.classList.add('ed-ch'); refresh();
-      say('Фото заменено в черновике (' + r.w + '×' + r.h + ', ' + Math.round(r.url.length * 0.75 / 1024) + ' КБ). Нажми «Опубликовать», чтобы сохранить.');
+      say((label ? label + ': ' : '') + 'фото заменено в черновике (' + r.w + '×' + r.h + ', ' + Math.round(r.url.length * 0.75 / 1024) + ' КБ). Нажми «Опубликовать», чтобы сохранить.');
     }, function (e) { say('Не получилось: ' + e.message); });
   };
   function applyImgs(src, list) {   /* меняет src картинки, srcset её <picture> и ссылку на полный размер */
