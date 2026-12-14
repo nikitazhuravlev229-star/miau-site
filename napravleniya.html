@@ -104,8 +104,11 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
 <main>
 
   <section class="scr" style="position: relative; height: 100svh; min-height: 560px; background: #2A030C; color: #EFE4D6; overflow: hidden" data-scroll="pass">
-    <img fetchpriority="high" width="1342" height="896" class="ph" data-depth src="assets/napr-hero.webp" alt="Практика на коврике с мячом" style="--depth:-140; object-position: 55% 45%; --mpos: 28% 50%">
-    <div style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(42,3,12,.85) 0%, rgba(42,3,12,.45) 60%, rgba(42,3,12,.25) 100%)"></div>
+    <picture>
+      <source media="(max-aspect-ratio: 1/1)" srcset="assets/practice-tall.webp">
+      <img fetchpriority="high" class="ph" src="assets/practice-wide.webp" alt="Практика с мячом" style="object-position: 50% 0%">
+    </picture>
+    <div style="position: absolute; inset: 0; background: linear-gradient(0deg, rgba(42,3,12,.9), rgba(42,3,12,.58) 24%, transparent 58%), linear-gradient(90deg, rgba(42,3,12,.36), rgba(42,3,12,.09))"></div>
     <div class="wrap" style="position: relative; height: 100%; display: flex; flex-wrap: wrap; align-items: flex-end; align-content: flex-end; justify-content: space-between; gap: 24px 80px; padding-bottom: 56px">
       <h1 class="h1">Направления и цены</h1>
       <p class="lead" style="flex: 0 1 400px">Выбери направление и запишись на удобное время.</p>
@@ -317,8 +320,8 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
 </div>
 <script src="assets/lenis.min.js?v=1797233336" defer></script>
 <script src="assets/site.js?v=1797233336" defer></script>
-<script src="assets/ui.js?v=1797233336" defer></script>
-<script src="assets/chat.js?v=1797233336" defer></script>
+<script src="assets/ui.js?v=2aa5f6d" defer></script>
+<script src="assets/chat.js?v=2aa5f6d" defer></script>
 <script src="assets/fade.js?v=1797233336" defer></script>
 </body>
 </html>
