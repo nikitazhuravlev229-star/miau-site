@@ -8,7 +8,7 @@
 <meta name="description" content="Команда MIAU: бьюти-мастера, массажисты и ведущие практик.">
 <meta name="robots" content="noindex">
 <meta property="og:title" content="MIAU — команда">
-<meta property="og:image" content="https://nikitazhuravlev229-star.github.io/miau-site/assets/hero_poster.jpg">
+<meta property="og:image" content="https://nikitazhuravlev229-star.github.io/miau-site/assets/team-studio.webp">
 <meta property="og:description" content="Команда MIAU: бьюти-мастера, массажисты и ведущие практик.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ru_RU">
@@ -69,6 +69,15 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
 @media (max-width:640px){.prow{grid-template-columns:1fr auto;row-gap:6px}.prow>:first-child{grid-column:1/-1}.prow-head{display:none}.prow>a{justify-self:start !important}}
 @media (max-width:640px){.sec{padding-block:56px}}
 @media (max-width:640px){.pcard{height:200px !important}}
+
+.team-hero{position:relative;height:100svh;min-height:560px;background:#2A030C;color:#EFE4D6;overflow:hidden}
+.team-hero .team-hero-photo{object-position:center 42%}
+.team-hero-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(42,3,12,.72),transparent 25%,transparent 55%,rgba(42,3,12,.92))}
+@media (max-width:640px){
+  .team-hero{height:78svh;min-height:540px}
+  .team-hero .team-hero-photo{position:absolute;top:14%;bottom:auto;height:clamp(240px,88vw,430px);object-position:center 43%;mask-image:linear-gradient(180deg,transparent,#000 13%,#000 82%,transparent)}
+  .team-hero-shade{background:linear-gradient(180deg,#2A030C 3%,transparent 22%,transparent 65%,#2A030C 88%)}
+}
 </style>
 <link rel="preload" as="image" href="assets/emblem-wine.webp">
 <link rel="stylesheet" href="assets/fx.css?v=1797233336">
@@ -101,9 +110,9 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
   </header>
 <main>
 
-  <section class="scr" style="position: relative; height: 100svh; min-height: 560px; background: #2A030C; color: #EFE4D6; overflow: hidden" data-scroll="pass">
-    <img fetchpriority="high" width="1200" height="800" class="ph" data-depth style="--depth:-140" src="assets/manicure-work.webp" alt="Мастер маникюра за работой">
-    <div style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(42,3,12,.85) 0%, rgba(42,3,12,.45) 60%, rgba(42,3,12,.25) 100%)"></div>
+  <section class="scr team-hero" data-scroll="pass">
+    <img fetchpriority="high" width="1440" height="960" class="ph team-hero-photo" src="assets/team-studio.webp" alt="Иллюстрация: специалисты обсуждают работу в студии">
+    <div class="team-hero-shade" aria-hidden="true"></div>
     <div class="wrap" style="position: relative; height: 100%; display: flex; flex-wrap: wrap; align-items: flex-end; align-content: flex-end; justify-content: space-between; gap: 24px 80px; padding-bottom: 56px">
       <h1 class="h1">Команда</h1>
       <p class="lead" style="flex: 0 1 400px">Мастера, массажисты и ведущие практик.</p>
