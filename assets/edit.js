@@ -1,4 +1,4 @@
-/* MIAU — режим правки текстов прямо на сайте.
+/* MIAU — режим правки текстов и фото прямо на сайте.
    Включается адресом с ?edit (например …/miau-site/?edit или …/manifest.html?edit).
    Посетители этот файл не загружают: его подключает site.js только при ?edit.
    Как работает:
@@ -18,7 +18,11 @@
   if (PAGES.indexOf(file) < 0) file = 'index.html';
   var SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1, SVG: 1, svg: 1, IFRAME: 1, VIDEO: 1, SELECT: 1, OPTION: 1, TEXTAREA: 1 };
   var MULTI = { P: 1, LI: 1, DD: 1, BLOCKQUOTE: 1, TD: 1, FIGCAPTION: 1 };
-  var items = [], raw = '', bar, msg, cnt;
+  var items = [], imgs = [], raw = '', bar, msg, cnt, DKEY = 'miauEditDraft:' + file;
+  /* черновик: неопубликованные правки текста живут в localStorage этого браузера */
+  function dkey(it) { return it.reg + '|' + it.tag + '|' + it.k + '|' + it.inner; }
+  function drafts() { try { return JSON.parse(localStorage.getItem(DKEY) || '{}'); } catch (e) { return {}; } }
+  function saveDrafts() { var d = {}; changed().forEach(function (it) { d[dkey(it)] = it.live.innerHTML; }); try { if (Object.keys(d).length) localStorage.setItem(DKEY, JSON.stringify(d)); else localStorage.removeItem(DKEY); } catch (e) {} }
 
   function token() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
   function gh(path, opt) {
@@ -52,32 +56,48 @@
     '.ed-bar button:disabled{opacity:.45;cursor:default}' +
     '.ed-bar input{cursor:text;width:220px;border-radius:8px}' +
     '.ed-msg{flex-basis:100%;font-size:12px;opacity:.85}' +
-    '.ed-msg:empty{display:none}';
+    '.ed-msg:empty{display:none}' +
+    'html.ed-hl [data-ed]{outline:1px dashed rgba(160,120,110,.9)!important;outline-offset:3px}' +
+    'html.ed-hl img[data-edimg]{outline:2px dashed rgba(160,120,110,.9);outline-offset:-2px}' +
+    'img.ed-ch{outline:3px solid rgba(239,228,214,.95)!important;outline-offset:-3px}' +
+    '.ed-imgbtn{position:fixed;z-index:2147483000;display:none;font:600 13px/1 Manrope,system-ui,sans-serif;color:#2A030C;background:#EFE4D6;border:0;border-radius:999px;padding:10px 16px;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.3)}' +
+    '.ed-help{flex-basis:100%;font-size:12px;line-height:1.5;opacity:.9}' +
+    '.ed-bar a{color:inherit}';
   D.head.appendChild(css);
 
   /* ---------- панель ---------- */
   function ui() {
     bar = D.createElement('div'); bar.className = 'ed-bar';
     var sel = '<select aria-label="Страница">' + PAGES.map(function (p) { return '<option value="' + p + '"' + (p === file ? ' selected' : '') + '>' + NAMES[p] + '</option>'; }).join('') + '</select>';
-    bar.innerHTML = '<strong>Правка текста</strong>' + sel + '<span class="ed-cnt">0 изменений</span>' +
-      '<button type="button" class="ed-save" disabled>Опубликовать</button><button type="button" class="ed-ghost ed-undo" disabled>Отменить</button>' +
-      '<button type="button" class="ed-ghost ed-exit">Выйти</button><span class="ed-msg">Загружаю исходник страницы…</span>';
+    bar.innerHTML = '<strong>Правка сайта</strong>' + sel + '<span class="ed-cnt">0 изменений</span>' +
+      '<button type="button" class="ed-save" disabled>Опубликовать</button><button type="button" class="ed-ghost ed-undo" disabled>Отменить всё</button>' +
+      '<button type="button" class="ed-ghost ed-hlb" aria-pressed="false">Что можно править</button><button type="button" class="ed-ghost ed-hb">?</button>' +
+      '<button type="button" class="ed-ghost ed-exit">Выйти</button><span class="ed-msg">Загружаю исходник страницы…</span>' +
+      '<span class="ed-help" hidden><b>Текст:</b> кликни и пиши. Enter — готово, Shift+Enter — новая строка в абзаце, Esc — вернуть как было. ' +
+      '<b>Фото:</b> наведи на фото → «Заменить фото» → выбери файл (сожмётся само). ' +
+      'Правки хранятся в этом браузере, пока не нажмёшь «Опубликовать» — можно обновить страницу или перейти на другую, ничего не пропадёт. ' +
+      'Шапка и подвал меняются сразу на всех страницах. Сайт обновляется примерно через минуту после публикации. ' +
+      'Тексты окна записи и чата здесь не правятся — их меняет разработчик. ' +
+      'Токен для публикации: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">создать на GitHub</a> → Only select repositories: miau-site → Repository permissions → Contents: Read and write.</span>';
     D.body.appendChild(bar);
     msg = bar.querySelector('.ed-msg'); cnt = bar.querySelector('.ed-cnt');
     bar.querySelector('select').onchange = function () { go(this.value + '?edit'); };
     bar.querySelector('.ed-exit').onclick = function () { go(location.pathname); };
     bar.querySelector('.ed-undo').onclick = undoAll;
     bar.querySelector('.ed-save').onclick = save;
+    bar.querySelector('.ed-hb').onclick = function () { var h = bar.querySelector('.ed-help'); h.hidden = !h.hidden; };
+    bar.querySelector('.ed-hlb').onclick = function () { var on = D.documentElement.classList.toggle('ed-hl'); this.setAttribute('aria-pressed', on); this.textContent = on ? 'Скрыть подсветку' : 'Что можно править'; };
   }
   function say(t) { msg.textContent = t || ''; }
   function changed() { return items.filter(function (it) { return it.live.classList.contains('ed-ch'); }); }
+  function imgChanged() { return imgs.filter(function (im) { return im.next; }); }
   function refresh() {
-    var n = changed().length;
+    var n = changed().length + imgChanged().length;
     cnt.textContent = n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'изменение' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'изменения' : 'изменений');
     bar.querySelector('.ed-save').disabled = !n; bar.querySelector('.ed-undo').disabled = !n;
   }
-  function go(url) { if (changed().length && !confirm('Есть неопубликованные правки. Уйти без сохранения?')) { bar.querySelector('select').value = file; return; } window.removeEventListener('beforeunload', guard); location.href = url; }
-  function guard(e) { if (changed().length) { e.preventDefault(); e.returnValue = ''; } }
+  function go(url) { if (imgChanged().length && !confirm('Новые фото ещё не опубликованы и при переходе пропадут (тексты сохранятся). Уйти?')) { bar.querySelector('select').value = file; return; } window.removeEventListener('beforeunload', guard); location.href = url; }
+  function guard(e) { if (imgChanged().length) { e.preventDefault(); e.returnValue = ''; } }
   window.addEventListener('beforeunload', guard);
 
   /* ---------- сопоставление исходника и страницы ---------- */
@@ -103,7 +123,20 @@
       }
     })(doc.body, false);
     items.forEach(arm);
-    say(items.length ? 'Нажми на любой текст и исправь. Enter — готово' + (skipped ? '. Не подключилось фрагментов: ' + skipped + ' (страница на сайте ещё не обновилась или текст собирается скриптом)' : '') : 'Не нашлось текстов для правки — обнови страницу через минуту.');
+    /* раскрываем свёрнутые блоки (вопросы, документы), чтобы их текст тоже можно было править */
+    [].forEach.call(D.querySelectorAll('main details'), function (d) { d.open = true; });
+    /* фото: те же картинки в исходнике и на странице */
+    var seenI = {};
+    [].forEach.call(doc.body.querySelectorAll('img[src^="assets/"]'), function (c) {
+      var src = c.getAttribute('src'); if (/\.svg$/i.test(src)) return;
+      var k = (seenI[src] = (seenI[src] || 0) + 1) - 1;
+      var live = [].filter.call(D.querySelectorAll('img'), function (x) { return x.getAttribute('src') === src; })[k];
+      if (live && !live.closest('.ed-bar')) { live.setAttribute('data-edimg', ''); imgs.push({ live: live, src: src, k: k, orig: live.currentSrc || live.src }); }
+    });
+    var rest = drafts(), back = 0;
+    items.forEach(function (it) { var v = rest[dkey(it)]; if (v != null) { it.live.innerHTML = v; mark(it, true); back++; } });
+    if (back) refresh();
+    say(back ? 'Восстановлены неопубликованные правки: ' + back + '. Проверь и нажми «Опубликовать».' : items.length ? 'Нажми на любой текст и исправь. Фото — наведи и «Заменить фото». Подсказки — кнопка «?»' + (skipped ? '. Не подключилось фрагментов: ' + skipped + ' (страница на сайте ещё не обновилась или текст собирается скриптом)' : '') : 'Не нашлось текстов для правки — обнови страницу через минуту.');
   }
   function arm(it) {
     var el = it.live;
@@ -128,8 +161,75 @@
     c.querySelectorAll('[style]').forEach(function (x) { if (!/style=/.test(it.inner)) x.removeAttribute('style'); });
     return c.innerHTML.replace(/(<br\s*\/?>\s*)+$/i, '');
   }
-  function mark(it) { it.live.classList.toggle('ed-ch', value(it) !== it.inner); it.live.classList.remove('ed-bad'); refresh(); }
-  function undoAll() { changed().forEach(function (it) { it.live.innerHTML = it.inner; it.live.classList.remove('ed-ch'); }); refresh(); say('Правки отменены.'); }
+  function mark(it, quiet) { it.live.classList.toggle('ed-ch', value(it) !== it.inner); it.live.classList.remove('ed-bad'); if (!quiet) { saveDrafts(); refresh(); } }
+  function undoAll() {
+    if (!confirm('Отменить все неопубликованные правки на этой странице?')) return;
+    changed().forEach(function (it) { it.live.innerHTML = it.inner; it.live.classList.remove('ed-ch'); });
+    imgChanged().forEach(function (im) { showImg(im, im.orig); im.next = null; im.live.classList.remove('ed-ch'); });
+    saveDrafts(); refresh(); say('Правки отменены.');
+  }
+
+  /* ---------- замена фото ---------- */
+  var ibtn = D.createElement('button'); ibtn.type = 'button'; ibtn.className = 'ed-imgbtn'; ibtn.textContent = 'Заменить фото';
+  var ifile = D.createElement('input'); ifile.type = 'file'; ifile.accept = 'image/*'; ifile.hidden = true;
+  var hovered = null;
+  function placeBtn(e) {
+    if (e.target.closest && e.target.closest('.ed-bar, .ed-imgbtn')) return;
+    var hit = null;
+    for (var i = 0; i < imgs.length; i++) {
+      var r = imgs[i].live.getBoundingClientRect();
+      if (r.width > 80 && r.height > 60 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { hit = imgs[i]; if (!e.target.closest('[data-ed]')) break; }
+    }
+    hovered = hit;
+    if (!hit) { ibtn.style.display = 'none'; return; }
+    var b = hit.live.getBoundingClientRect();
+    ibtn.style.display = 'block'; ibtn.style.left = Math.max(8, b.left + 12) + 'px'; ibtn.style.top = Math.max(8, b.top + 12) + 'px';
+  }
+  function showImg(im, url) {
+    im.live.src = url; im.live.removeAttribute('srcset');
+    var pic = im.live.parentElement; if (pic && pic.tagName === 'PICTURE') [].forEach.call(pic.querySelectorAll('source'), function (x) { x.srcset = url; });
+  }
+  function webp(file) {
+    return new Promise(function (ok, bad) {
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var max = 2000, sc = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+        var w = Math.round(im.naturalWidth * sc), h = Math.round(im.naturalHeight * sc), c = D.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(im, 0, 0, w, h); URL.revokeObjectURL(u);
+        var url = c.toDataURL('image/webp', 0.82);
+        if (!/^data:image\/webp/.test(url)) url = c.toDataURL('image/jpeg', 0.85);
+        ok({ url: url, w: w, h: h, ext: /webp/.test(url.slice(0, 20)) ? 'webp' : 'jpg' });
+      };
+      im.onerror = function () { bad(new Error('не удалось открыть файл')); };
+      im.src = u;
+    });
+  }
+  ibtn.onclick = function (e) { e.preventDefault(); e.stopPropagation(); if (hovered) { ifile._for = hovered; ifile.value = ''; ifile.click(); } };
+  ifile.onchange = function () {
+    var im = ifile._for, f = ifile.files && ifile.files[0]; if (!im || !f) return;
+    say('Сжимаю фото…');
+    webp(f).then(function (r) {
+      im.next = r; showImg(im, r.url); im.live.classList.add('ed-ch'); refresh();
+      say('Фото заменено в черновике (' + r.w + '×' + r.h + ', ' + Math.round(r.url.length * 0.75 / 1024) + ' КБ). Нажми «Опубликовать», чтобы сохранить.');
+    }, function (e) { say('Не получилось: ' + e.message); });
+  };
+  function applyImgs(src, list) {   /* меняет src картинки, srcset её <picture> и ссылку на полный размер */
+    var miss = [];
+    list.forEach(function (c) {
+      var needle = 'src="' + c.src + '"', all = [], i = -1;
+      while ((i = src.indexOf(needle, i + 1)) >= 0) { var t = src.lastIndexOf('<', i); if (src.slice(t, t + 4) === '<img') all.push(i); }
+      var at = all[c.k]; if (at == null) { miss.push(c); return; }
+      var ts = src.lastIndexOf('<img', at), te = src.indexOf('>', at) + 1, tag = src.slice(ts, te);
+      tag = tag.replace(needle, 'src="' + c.path + '"').replace(/\swidth="\d+"/, ' width="' + c.w + '"').replace(/\sheight="\d+"/, ' height="' + c.h + '"').replace(/\ssrcset="[^"]*"/, '');
+      var pre = src.slice(0, ts), post = src.slice(te);
+      var ps = pre.lastIndexOf('<picture'), pe = pre.lastIndexOf('</picture>');
+      if (ps > pe && ts - ps < 2000) pre = pre.slice(0, ps) + pre.slice(ps).replace(/srcset="[^"]*"/g, 'srcset="' + c.path + '"');
+      var as = pre.search(/<(a|button)\b[^<]*$/);
+      if (as >= 0) pre = pre.slice(0, as) + pre.slice(as).replace(/(href|data-full)="assets\/[^"]+\.(webp|jpe?g|png)"/, '$1="' + c.path + '"');
+      src = pre + tag + post;
+    });
+    return { src: src, miss: miss };
+  }
 
   /* клики по ссылкам и кнопкам, которые правятся, не уводят со страницы; переходы по сайту сохраняют ?edit */
   D.addEventListener('click', function (e) {
@@ -162,30 +262,33 @@
     });
   }
   function save() {
-    var list = changed(); if (!list.length) return;
+    var list = changed(), ilist = imgChanged(); if (!list.length && !ilist.length) return;
     if (!token()) return askToken().then(save);
     var btn = bar.querySelector('.ed-save'); btn.disabled = true; say('Публикую…');
     var mine = list.map(function (it) { return { it: it, inner: it.inner, tag: it.tag, k: it.k, reg: it.reg, val: value(it) }; });
     var shared = mine.filter(function (c) { return c.reg; });
     var files = [file].concat(shared.length ? PAGES.filter(function (p) { return p !== file; }) : []);
-    var out = [], missed = [];
+    var stamp = Date.now().toString(36);
+    var imine = ilist.map(function (im, n) { return { im: im, src: im.src, k: im.k, w: im.next.w, h: im.next.h, path: 'assets/ed-' + file.replace('.html', '') + '-' + stamp + '-' + n + '.' + im.next.ext, b64: im.next.url.split(',')[1] }; });
+    var out = [], missed = [], imissed = [];
     Promise.all(files.map(function (p) { return getFile(p).then(function (s) { return [p, s]; }, function () { return [p, null]; }); }))
       .then(function (got) {
         got.forEach(function (g) {
           if (g[1] == null) return;
           var r = apply(g[1], g[0] === file ? mine : shared);
-          if (g[0] === file) missed = r.miss;
+          if (g[0] === file) { missed = r.miss; var ri = applyImgs(r.src, imine); imissed = ri.miss; r.src = ri.src; }
           if (r.src !== g[1]) out.push({ path: g[0], content: r.src });
         });
+        imine.forEach(function (c) { if (imissed.indexOf(c) < 0) out.push({ path: c.path, b64: c.b64 }); });
         if (!out.length) throw new Error('nothing');
         return gh('/git/ref/heads/' + BRANCH);
       })
       .then(function (ref) {
         var parent = ref.object.sha;
         return gh('/git/commits/' + parent).then(function (cm) {
-          return Promise.all(out.map(function (f) { return gh('/git/blobs', { method: 'POST', body: JSON.stringify({ content: f.content, encoding: 'utf-8' }) }).then(function (b) { return { path: f.path, mode: '100644', type: 'blob', sha: b.sha }; }); }))
+          return Promise.all(out.map(function (f) { return gh('/git/blobs', { method: 'POST', body: JSON.stringify(f.b64 ? { content: f.b64, encoding: 'base64' } : { content: f.content, encoding: 'utf-8' }) }).then(function (b) { return { path: f.path, mode: '100644', type: 'blob', sha: b.sha }; }); }))
             .then(function (tree) { return gh('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: cm.tree.sha, tree: tree }) }); })
-            .then(function (t) { return gh('/git/commits', { method: 'POST', body: JSON.stringify({ message: 'Правка текста на сайте: ' + NAMES[file] + ' (' + mine.length + ')', tree: t.sha, parents: [parent] }) }); })
+            .then(function (t) { return gh('/git/commits', { method: 'POST', body: JSON.stringify({ message: 'Правка на сайте: ' + NAMES[file] + ' (текст: ' + mine.length + ', фото: ' + (imine.length - imissed.length) + ')', tree: t.sha, parents: [parent] }) }); })
             .then(function (c) { return gh('/git/refs/heads/' + BRANCH, { method: 'PATCH', body: JSON.stringify({ sha: c.sha }) }); });
         });
       })
@@ -194,7 +297,9 @@
           if (missed.indexOf(c) >= 0) { c.it.live.classList.add('ed-bad'); return; }
           c.it.inner = c.val; c.it.text = c.it.live.textContent; c.it.live.classList.remove('ed-ch');
         });
-        refresh();
+        imine.forEach(function (c) { if (imissed.indexOf(c) >= 0) { c.im.live.classList.add('ed-bad'); return; } c.im.src = c.path; c.im.next = null; c.im.live.classList.remove('ed-ch'); });
+        missed = missed.concat(imissed);
+        saveDrafts(); refresh();
         say(missed.length ? 'Опубликовано, кроме ' + missed.length + ' фрагм. (обведены пунктиром) — их не удалось найти в исходнике, передай разработчику.' : 'Опубликовано. Сайт обновится примерно через минуту' + (shared.length ? '; шапка и подвал — на всех страницах.' : '.'));
       })
       .catch(function (e) {
@@ -208,6 +313,9 @@
 
   function start() {
     ui();
+    D.body.appendChild(ibtn); D.body.appendChild(ifile);
+    D.addEventListener('mousemove', placeBtn, { passive: true });
+    addEventListener('scroll', function () { ibtn.style.display = 'none'; }, { passive: true });
     /* исходник для сопоставления — та же страница с этого же сайта (без лимитов GitHub); при публикации берётся свежая версия из репозитория */
     fetch(file + '?src=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
       .then(build, function (e) { say('Не получилось загрузить исходник страницы: ' + e.message); });
