@@ -140,7 +140,7 @@ Leaflet + тайлы OpenStreetMap, тонированы фильтром в п�
 - Вместо GigaChat можно Kie.ai или другой OpenAI-совместимый API: задать LLM_URL и LLM_KEY (см. шапку index.js).
 - Groq из России закрыт (403), api.telegram.org из российских дата-центров недоступен. Рабочая схема: YandexGPT через сервисный аккаунт функции (LLM_URL=https://ai.api.cloud.yandex.net/v1/chat/completions, LLM_MODEL=gpt://<каталог>/yandexgpt/latest, LLM_PROJECT=<каталог>) и заявки в Telegram через посредника Google Apps Script (`tools/assistant/relay.gs`, RELAY_URL + RELAY_SECRET). Проверка связи: POST {"diag":true} на адрес функции.
 - Для GigaChat положить рядом с index.js сертификат НУЦ Минцифры (`russian_trusted_root_ca.pem`, с gosuslugi.ru/crt) и задать `NODE_EXTRA_CA_CERTS=./russian_trusted_root_ca.pem`.
-- Бот отвечает только по `tools/assistant/kb.md`. Всё в [скобках] он не озвучивает и отправляет к администратору. Новые факты от Ирины вписывать туда.
+- Бот отвечает только по `tools/assistant/kb.md` (функция читает только этот файл; 14.12 туда влиты частые вопросы из исследования «Вопросы клиенток и продвижение MIAU»). Всё в [скобках] он не озвучивает и отправляет к администратору. Новые факты от Ирины вписывать туда, затем обновить kb.md и index.js в функции Yandex Cloud.
 - Безопасность функции: проверка связи `{diag:true}` и подробности ошибок — только с `secret`/`testKey` (= RELAY_SECRET); лимит считается по IP из `requestContext` (заголовок X-Forwarded-For подделывается); секрет сравнивается за постоянное время; CORS по умолчанию — только адрес сайта. После правки `tools/assistant/index.js` обновить код функции в Yandex Cloud.
 - Подключение: вписать адрес функции в `MIAU.endpoint` и `MIAU.chatEndpoint` в начале `assets/ui.js`, обновить `?v=`.
 
