@@ -63,6 +63,7 @@
     '.ed-imgbtn{position:fixed;z-index:2147483000;display:none;font:600 13px/1 Manrope,system-ui,sans-serif;color:#2A030C;background:#EFE4D6;border:0;border-radius:999px;padding:10px 16px;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.3)}' +
     '.ed-help{flex-basis:100%;font-size:12px;line-height:1.5;opacity:.9}' +
     '.ed-bar a{color:inherit}' +
+    '.ed-posmode img[data-edimg]{cursor:crosshair!important}' +
     '.ed-imgbox{position:fixed;z-index:2147483000;display:none;gap:6px}' +
     '.ed-imgbox button{font:600 13px/1 Manrope,system-ui,sans-serif;color:#2A030C;background:#EFE4D6;border:0;border-radius:999px;padding:10px 16px;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.3)}' +
     '.ed-pick{position:fixed;inset:0;z-index:2147483001;background:rgba(20,2,6,.97);color:#EFE4D6;font:500 14px/1.4 Manrope,system-ui,sans-serif;display:flex;flex-direction:column}' +
@@ -86,7 +87,7 @@
       '<button type="button" class="ed-ghost ed-hlb" aria-pressed="false">Что можно править</button><button type="button" class="ed-ghost ed-hb">?</button>' +
       '<button type="button" class="ed-ghost ed-exit">Выйти</button><span class="ed-msg">Загружаю исходник страницы…</span>' +
       '<span class="ed-help" hidden><b>Текст:</b> кликни и пиши. Enter — готово, Shift+Enter — новая строка в абзаце, Esc — вернуть как было. ' +
-      '<b>Фото:</b> наведи на фото → «Из фотосессии» (галереи Ольги Халитовой, номер как в галерее) или «С компьютера»; сожмётся само. ' +
+      '<b>Фото:</b> наведи на фото → «Из фотосессии» (галереи Ольги Халитовой, номер как в галерее) или «С компьютера»; сожмётся само. «Кадр» → клик по лицу — оно встанет в центр рамки. ' +
       'Правки хранятся в этом браузере, пока не нажмёшь «Опубликовать» — можно обновить страницу или перейти на другую, ничего не пропадёт. ' +
       'Шапка и подвал меняются сразу на всех страницах. Сайт обновляется примерно через минуту после публикации. ' +
       'Тексты окна записи и чата здесь не правятся — их меняет разработчик. ' +
@@ -102,7 +103,7 @@
   }
   function say(t) { msg.textContent = t || ''; }
   function changed() { return items.filter(function (it) { return it.live.classList.contains('ed-ch'); }); }
-  function imgChanged() { return imgs.filter(function (im) { return im.next; }); }
+  function imgChanged() { return imgs.filter(function (im) { return im.next || im.pos; }); }
   function refresh() {
     var n = changed().length + imgChanged().length;
     cnt.textContent = n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'изменение' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'изменения' : 'изменений');
@@ -177,17 +178,17 @@
   function undoAll() {
     if (!confirm('Отменить все неопубликованные правки на этой странице?')) return;
     changed().forEach(function (it) { it.live.innerHTML = it.inner; it.live.classList.remove('ed-ch'); });
-    imgChanged().forEach(function (im) { showImg(im, im.orig); im.next = null; im.live.classList.remove('ed-ch'); });
+    imgChanged().forEach(function (im) { if (im.next) showImg(im, im.orig); if (im.pos) im.live.style.objectPosition = im.origPos; im.next = im.pos = null; im.live.classList.remove('ed-ch'); });
     saveDrafts(); refresh(); say('Правки отменены.');
   }
 
   /* ---------- замена фото ---------- */
   var ibtn = D.createElement('div'); ibtn.className = 'ed-imgbox';
-  ibtn.innerHTML = '<button type="button" data-a="shoot">Из фотосессии</button><button type="button" data-a="file">С компьютера</button>';
+  ibtn.innerHTML = '<button type="button" data-a="shoot">Из фотосессии</button><button type="button" data-a="file">С компьютера</button><button type="button" data-a="pos" title="Выбрать, какая часть фото видна в рамке">Кадр</button>';
   var ifile = D.createElement('input'); ifile.type = 'file'; ifile.accept = 'image/*'; ifile.hidden = true;
   var hovered = null;
   function placeBtn(e) {
-    if (e.target.closest && e.target.closest('.ed-bar, .ed-imgbox, .ed-pick')) return;
+    if (posIm || (e.target.closest && e.target.closest('.ed-bar, .ed-imgbox, .ed-pick'))) return;
     var hit = null;
     for (var i = 0; i < imgs.length; i++) {
       var r = imgs[i].live.getBoundingClientRect();
@@ -221,8 +222,34 @@
   }
   ibtn.onclick = function (e) {
     var b = e.target.closest('button'); e.preventDefault(); e.stopPropagation(); if (!b || !hovered) return;
-    if (b.dataset.a === 'file') { ifile._for = hovered; ifile.value = ''; ifile.click(); } else pick(hovered);
+    if (b.dataset.a === 'file') { ifile._for = hovered; ifile.value = ''; ifile.click(); }
+    else if (b.dataset.a === 'pos') posStart(hovered); else pick(hovered);
   };
+  /* кадр: клик по фото — эта точка становится центром кадра (object-position), можно кликать несколько раз */
+  var posIm = null;
+  function posStart(im) {
+    if (getComputedStyle(im.live).objectFit !== 'cover') return say('У этого фото рамка не обрезает картинку — кадр менять не нужно.');
+    posIm = im; D.documentElement.classList.add('ed-posmode'); ibtn.style.display = 'none';
+    say('Кликни по фото в то место, которое должно быть в центре кадра (обычно лицо). Можно кликать несколько раз. Готово — Esc или клик мимо фото.');
+  }
+  function posEnd(t) { posIm = null; D.documentElement.classList.remove('ed-posmode'); if (t) say(t); }
+  D.addEventListener('click', function (e) {
+    if (!posIm) return;
+    var el = posIm.live, r = el.getBoundingClientRect();
+    if (e.target.closest('.ed-bar')) return posEnd('');
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return posEnd(posIm.pos ? 'Кадр выбран. Нажми «Опубликовать», чтобы сохранить.' : '');
+    var nw = el.naturalWidth, nh = el.naturalHeight; if (!nw || !nh) return;
+    var sc = Math.max(r.width / nw, r.height / nh), ox = nw * sc - r.width, oy = nh * sc - r.height;
+    var cur = getComputedStyle(el).objectPosition.split(' ');
+    function frac(v, o) { var n = parseFloat(v); return /%$/.test(v) ? n / 100 : o > 0 ? n / o : .5; }
+    function axis(o, cv, click, box) { if (o < 1) return 50; var off = frac(cv, o) * o + click - box / 2; return Math.round(Math.min(o, Math.max(0, off)) / o * 100); }
+    var px = axis(ox, cur[0] || '50%', e.clientX - r.left, r.width), py = axis(oy, cur[1] || '50%', e.clientY - r.top, r.height);
+    if (posIm.origPos == null) posIm.origPos = el.style.objectPosition;
+    posIm.pos = px + '% ' + py + '%'; el.style.objectPosition = posIm.pos; el.classList.add('ed-ch'); refresh();
+    say('Кадр: ' + posIm.pos + '. Кликни ещё, если нужно сдвинуть; готово — Esc или клик мимо фото.');
+  }, true);
+  D.addEventListener('keydown', function (e) { if (e.key === 'Escape' && posIm) posEnd(posIm.pos ? 'Кадр выбран. Нажми «Опубликовать», чтобы сохранить.' : ''); });
   ifile.onchange = function () { var f = ifile.files && ifile.files[0]; if (ifile._for && f) useImg(ifile._for, f); };
   /* выбор из фотосессий Ольги Халитовой: список — assets/shoot.json, превью и фото — с сервера галереи */
   var shoot = null;
@@ -271,8 +298,15 @@
       while ((i = src.indexOf(needle, i + 1)) >= 0) { var t = src.lastIndexOf('<', i); if (src.slice(t, t + 4) === '<img') all.push(i); }
       var at = all[c.k]; if (at == null) { miss.push(c); return; }
       var ts = src.lastIndexOf('<img', at), te = src.indexOf('>', at) + 1, tag = src.slice(ts, te);
+      var pre = src.slice(0, ts), post = src.slice(te), swap = c.path !== c.src;
+      if (c.pos) {
+        var op = 'object-position: ' + c.pos, st = tag.match(/\sstyle="([^"]*)"/);
+        tag = !st ? tag.replace(/^<img/, '<img style="' + op + '"')
+          : /object-position\s*:/.test(st[1]) ? tag.replace(st[0], st[0].replace(/object-position\s*:[^;"]*/, op))
+          : tag.replace(st[0], ' style="' + op + '; ' + st[1] + '"');
+      }
+      if (!swap) { src = pre + tag + post; return; }
       tag = tag.replace(needle, 'src="' + c.path + '"').replace(/\swidth="\d+"/, ' width="' + c.w + '"').replace(/\sheight="\d+"/, ' height="' + c.h + '"').replace(/\ssrcset="[^"]*"/, '');
-      var pre = src.slice(0, ts), post = src.slice(te);
       var ps = pre.lastIndexOf('<picture'), pe = pre.lastIndexOf('</picture>');
       if (ps > pe && ts - ps < 2000) pre = pre.slice(0, ps) + pre.slice(ps).replace(/srcset="[^"]*"/g, 'srcset="' + c.path + '"');
       var as = pre.search(/<(a|button)\b[^<]*$/);
@@ -320,7 +354,7 @@
     var shared = mine.filter(function (c) { return c.reg; });
     var files = [file].concat(shared.length ? PAGES.filter(function (p) { return p !== file; }) : []);
     var stamp = Date.now().toString(36);
-    var imine = ilist.map(function (im, n) { return { im: im, src: im.src, k: im.k, w: im.next.w, h: im.next.h, path: 'assets/ed-' + file.replace('.html', '') + '-' + stamp + '-' + n + '.' + im.next.ext, b64: im.next.url.split(',')[1] }; });
+    var imine = ilist.map(function (im, n) { var x = im.next; return { im: im, src: im.src, k: im.k, pos: im.pos, w: x && x.w, h: x && x.h, path: x ? 'assets/ed-' + file.replace('.html', '') + '-' + stamp + '-' + n + '.' + x.ext : im.src, b64: x && x.url.split(',')[1] }; });
     var out = [], missed = [], imissed = [];
     Promise.all(files.map(function (p) { return getFile(p).then(function (s) { return [p, s]; }, function () { return [p, null]; }); }))
       .then(function (got) {
@@ -330,7 +364,7 @@
           if (g[0] === file) { missed = r.miss; var ri = applyImgs(r.src, imine); imissed = ri.miss; r.src = ri.src; }
           if (r.src !== g[1]) out.push({ path: g[0], content: r.src });
         });
-        imine.forEach(function (c) { if (imissed.indexOf(c) < 0) out.push({ path: c.path, b64: c.b64 }); });
+        imine.forEach(function (c) { if (imissed.indexOf(c) < 0 && c.b64) out.push({ path: c.path, b64: c.b64 }); });
         if (!out.length) throw new Error('nothing');
         return gh('/git/ref/heads/' + BRANCH);
       })
@@ -348,7 +382,7 @@
           if (missed.indexOf(c) >= 0) { c.it.live.classList.add('ed-bad'); return; }
           c.it.inner = c.val; c.it.text = c.it.live.textContent; c.it.live.classList.remove('ed-ch');
         });
-        imine.forEach(function (c) { if (imissed.indexOf(c) >= 0) { c.im.live.classList.add('ed-bad'); return; } c.im.src = c.path; c.im.next = null; c.im.live.classList.remove('ed-ch'); });
+        imine.forEach(function (c) { if (imissed.indexOf(c) >= 0) { c.im.live.classList.add('ed-bad'); return; } c.im.src = c.path; c.im.next = c.im.pos = null; c.im.origPos = null; c.im.live.classList.remove('ed-ch'); });
         missed = missed.concat(imissed);
         saveDrafts(); refresh();
         say(missed.length ? 'Опубликовано, кроме ' + missed.length + ' фрагм. (обведены пунктиром) — их не удалось найти в исходнике, передай разработчику.' : 'Опубликовано. Сайт обновится примерно через минуту' + (shared.length ? '; шапка и подвал — на всех страницах.' : '.'));
