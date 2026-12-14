@@ -408,3 +408,33 @@ main p.fade.stmt[style*="Unbounded"]{font-size:clamp(20px,1.7vw,26px) !important
 @media (max-width:860px){ .js-fx img.mh-ph{transform-origin:50% 0;object-position:68% 25% !important;--depth:-50 !important} }
 /* панели направлений — по той же сетке полей, что и весь сайт */
 .dpanels{margin-inline:clamp(20px,4.5vw,96px)}
+
+/* ---------- Галерея (galereya.html) ---------- */
+.gl-grid{columns:3 300px;column-gap:12px}
+.gl-it{display:block;width:100%;margin:0 0 12px;padding:0;border:0;background:none;cursor:zoom-in;break-inside:avoid;overflow:hidden}
+.gl-it img{width:100%;height:auto;display:block;transition:transform .8s cubic-bezier(.19,1,.22,1)}
+.gl-it:hover img{transform:scale(1.03)}
+.gl-it:focus-visible{outline:2px solid #2A030C;outline-offset:3px}
+.gl-box{position:fixed;inset:0;z-index:200;background:#2A030C;display:flex;align-items:center;justify-content:center}
+.gl-box[hidden]{display:none}
+.gl-img{max-width:calc(100vw - 180px);max-height:calc(100svh - 120px);width:auto;height:auto;object-fit:contain}
+.gl-x{position:absolute;top:16px;right:16px;width:48px;height:48px;border:0;background:none;color:#EFE4D6;font:300 34px/1 'Manrope',sans-serif;cursor:pointer}
+.gl-nav{position:absolute;top:50%;transform:translateY(-50%);width:56px;height:56px;border-radius:50%;border:1px solid rgba(239,228,214,.6);background:none;color:#EFE4D6;display:grid;place-items:center;cursor:pointer;transition:background .3s ease,color .3s ease}
+.gl-nav:hover{background:#EFE4D6;color:#2A030C}
+.gl-prev{left:24px}.gl-next{right:24px}
+.gl-n{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);color:#EFE4D6;opacity:.7}
+.gl-open,.gl-open body{overflow:hidden}
+@media (max-width:860px){
+  .gl-grid{columns:2;column-gap:8px}.gl-it{margin-bottom:8px}
+  .gl-img{max-width:100vw;max-height:calc(100svh - 150px)}
+  .gl-nav{top:auto;bottom:20px;transform:none;width:48px;height:48px}
+  .gl-prev{left:20px}.gl-next{right:20px}.gl-n{bottom:36px}
+}
+
+/* ---------- Телефон: кадрирование фото и удобные кнопки ---------- */
+@media (max-width:860px){
+  img[style*="--mpos"]{object-position:var(--mpos) !important}
+  a.small[data-book]{display:inline-flex;align-items:center;min-height:40px;padding:0 2px}
+}
+.go-row{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center}
+.gl-open .ch-btn,.gl-open .ch{display:none !important}
