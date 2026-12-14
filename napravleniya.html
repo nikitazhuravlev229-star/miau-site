@@ -74,7 +74,7 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
 </style>
 <link rel="preload" as="image" href="assets/emblem-wine.webp">
 <link rel="stylesheet" href="assets/fx.css?v=1797233336">
-<link rel="stylesheet" href="assets/ui.css?v=1797236613">
+<link rel="stylesheet" href="assets/ui.css?v=20261214-visual">
 <style>
 .intro{position:fixed;inset:0;z-index:100;background:#EFE4D6;display:flex;align-items:center;justify-content:center;pointer-events:none;animation:introOut .8s ease 2.3s forwards}
 .intro img{width:min(80vw,560px);height:auto;opacity:0;animation:introIn 1.5s cubic-bezier(.33,1,.68,1) .2s forwards}
@@ -84,7 +84,7 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
 </style>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://nikitazhuravlev229-star.github.io/miau-site/"}, {"@type": "ListItem", "position": 2, "name": "Направления и цены", "item": "https://nikitazhuravlev229-star.github.io/miau-site/napravleniya.html"}]}</script>
 <script>try{var q=location.search;if(/[?&]fade\b/.test(q))localStorage.setItem("miauFade","1");if(/[?&]flat\b/.test(q))localStorage.removeItem("miauFade");if(localStorage.getItem("miauFade"))document.documentElement.classList.add("v-fade");}catch(e){}</script>
-<link rel="stylesheet" href="assets/fade.css?v=1797233336">
+<link rel="stylesheet" href="assets/fade.css?v=20261214-visual">
 </head>
 <body>
 <script>(function(){if(!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))document.documentElement.classList.add('js-fx');try{if(sessionStorage.getItem('miauIntro'))return;sessionStorage.setItem('miauIntro','1')}catch(e){}if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;document.documentElement.classList.add('has-intro');var d=document.createElement('div');d.className='intro';d.setAttribute('aria-hidden','true');d.innerHTML='<img width="720" height="720" src="assets/emblem-wine.webp" alt="">';document.body.appendChild(d);setTimeout(function(){d.parentNode&&d.parentNode.removeChild(d);document.documentElement.classList.remove('has-intro')},3300)})();</script>
@@ -131,10 +131,10 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
     </nav>
   </section>
 
-  <section class="wrap" style="padding-block: 0 clamp(64px, 7vw, 96px); display: flex; flex-direction: column">
+  <section class="wrap sec price-directions">
     
-      <article id="body" class="scr" style="scroll-margin-top: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px 64px; align-items: center">
-        <div style="display: grid; grid-template-columns: 96px 1fr; gap: 24px; align-items: start">
+      <article id="body" class="price-direction">
+        <div class="price-intro">
           <img class="draw" src="assets/sign-body.svg" alt="" style="height: 200px; width: auto; justify-self: center">
           <div style="display: flex; flex-direction: column; gap: 8px">
             <span class="dir">BODY</span>
@@ -142,6 +142,7 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
             <p class="body" style="margin-top: 4px">Йога и массаж, после которых тело снова слушается.</p>
             <a class="btn btn-ghost-d" href="body.html" style="align-self: flex-start; margin-top: 12px">Подробнее о направлении</a>
           </div>
+          <img class="price-photo" src="assets/svc-massage.webp" alt="Массаж в MIAU" loading="lazy">
         </div>
         <div>
           <div class="small prow prow-head" style="padding-bottom: 10px; border-bottom: 1px solid rgba(42,3,12,.3); color: #2A030C">
@@ -172,8 +173,8 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
         </div>
       </article>
     
-      <article id="energy" class="scr" style="scroll-margin-top: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px 64px; align-items: center">
-        <div style="display: grid; grid-template-columns: 96px 1fr; gap: 24px; align-items: start">
+      <article id="energy" class="price-direction">
+        <div class="price-intro">
           <img class="draw" src="assets/sign-energy.svg" alt="" style="height: 200px; width: auto; justify-self: center">
           <div style="display: flex; flex-direction: column; gap: 8px">
             <span class="dir">ENERGY</span>
@@ -181,6 +182,7 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
             <p class="body" style="margin-top: 4px">Силовая йога и саундхилинг, чтобы проснуться и зарядиться на весь день.</p>
             <a class="btn btn-ghost-d" href="energy.html" style="align-self: flex-start; margin-top: 12px">Подробнее о направлении</a>
           </div>
+          <img class="price-photo" src="assets/gal-pr-03.webp" alt="Выпад с прогибом" loading="lazy">
         </div>
         <div>
           <div class="small prow prow-head" style="padding-bottom: 10px; border-bottom: 1px solid rgba(42,3,12,.3); color: #2A030C">
@@ -204,8 +206,8 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
         </div>
       </article>
     
-      <article id="beauty" class="scr" style="scroll-margin-top: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px 64px; align-items: center">
-        <div style="display: grid; grid-template-columns: 96px 1fr; gap: 24px; align-items: start">
+      <article id="beauty" class="price-direction">
+        <div class="price-intro">
           <img class="draw" src="assets/sign-beauty.svg" alt="" style="height: 200px; width: auto; justify-self: center">
           <div style="display: flex; flex-direction: column; gap: 8px">
             <span class="dir">BEAUTY</span>
@@ -213,6 +215,7 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
             <p class="body" style="margin-top: 4px">Маникюр, педикюр и макияж. Без спешки: мастер работает с тобой, а не с очередью.</p>
             <a class="btn btn-ghost-d" href="beauty.html" style="align-self: flex-start; margin-top: 12px">Подробнее о направлении</a>
           </div>
+          <img class="price-photo" src="assets/manicure-work.webp" alt="Маникюр в MIAU" loading="lazy">
         </div>
         <div>
           <div class="small prow prow-head" style="padding-bottom: 10px; border-bottom: 1px solid rgba(42,3,12,.3); color: #2A030C">
@@ -243,8 +246,8 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
         </div>
       </article>
     
-      <article id="connection" class="scr" style="scroll-margin-top: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px 64px; align-items: center">
-        <div style="display: grid; grid-template-columns: 96px 1fr; gap: 24px; align-items: start">
+      <article id="connection" class="price-direction">
+        <div class="price-intro">
           <img class="draw" src="assets/sign-connection.svg" alt="" style="height: 200px; width: auto; justify-self: center">
           <div style="display: flex; flex-direction: column; gap: 8px">
             <span class="dir">CONNECTION</span>
@@ -252,6 +255,7 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
             <p class="body" style="margin-top: 4px">Лекции и встречи с людьми, которым интересно то же, что тебе.</p>
             <a class="btn btn-ghost-d" href="connection.html" style="align-self: flex-start; margin-top: 12px">Подробнее о направлении</a>
           </div>
+          <img class="price-photo" src="assets/svc-talks.webp" alt="Общение за столом" loading="lazy">
         </div>
         <div>
           <div class="small prow prow-head" style="padding-bottom: 10px; border-bottom: 1px solid rgba(42,3,12,.3); color: #2A030C">
@@ -268,8 +272,8 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
         </div>
       </article>
     
-      <article id="soul" class="scr" style="scroll-margin-top: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px 64px; align-items: center">
-        <div style="display: grid; grid-template-columns: 96px 1fr; gap: 24px; align-items: start">
+      <article id="soul" class="price-direction">
+        <div class="price-intro">
           <img class="draw" src="assets/sign-soul.svg" alt="" style="height: 200px; width: auto; justify-self: center">
           <div style="display: flex; flex-direction: column; gap: 8px">
             <span class="dir">SOUL</span>
@@ -277,6 +281,7 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
             <p class="body" style="margin-top: 4px">Кундалини-практики и тишина. Время услышать себя.</p>
             <a class="btn btn-ghost-d" href="soul.html" style="align-self: flex-start; margin-top: 12px">Подробнее о направлении</a>
           </div>
+          <img class="price-photo" src="assets/svc-kundalini.webp" alt="Медитация на коврике" loading="lazy">
         </div>
         <div>
           <div class="small prow prow-head" style="padding-bottom: 10px; border-bottom: 1px solid rgba(42,3,12,.3); color: #2A030C">
@@ -322,6 +327,6 @@ footer a:not(.btn){text-decoration:none}footer a:not(.btn):hover{text-decoration
 <script src="assets/site.js?v=1797233336" defer></script>
 <script src="assets/ui.js?v=2aa5f6d" defer></script>
 <script src="assets/chat.js?v=2aa5f6d" defer></script>
-<script src="assets/fade.js?v=1797233336" defer></script>
+<script src="assets/fade.js?v=20261214-visual" defer></script>
 </body>
 </html>
