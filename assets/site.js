@@ -4,6 +4,13 @@
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var fx = H.classList.contains('js-fx');
 
+  /* Режим правки текста (?edit): анимации выключены, подключается assets/edit.js. Посетители его не грузят. */
+  if (H.classList.contains('miau-edit')) {
+    var es = D.createElement('script');
+    es.src = (window.MIAU_BASE || (D.currentScript && D.currentScript.src.replace(/assets\/site\.js.*$/, '')) || '') + 'assets/edit.js?v=' + Date.now();
+    D.head.appendChild(es);
+  }
+
   /* 0. Страница всегда открывается сверху (кроме ссылок с якорем #…) */
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   if (!location.hash) window.scrollTo(0, 0);
