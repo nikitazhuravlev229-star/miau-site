@@ -87,7 +87,7 @@ def build(name):
 
 def stub(name):
     """Заглушка для T123: подгружает живую страницу с GitHub Pages через assets/tilda-loader.js."""
-    return ('<!-- MIAU: ' + name + ' → ' + PAGES[name] + ' — живая подгрузка с GitHub Pages (tools/tilda.py). '
+    return ('<!-- MIAU: ' + name + ' → ' + PAGES[name] + ' — живая подгрузка из Yandex Object Storage (tools/tilda.py). '
             'Правки сайта появляются здесь сами, вставлять заново не нужно. -->\n'
             '<div id="miau-root" style="min-height:100vh;background:#EFE4D6"></div>\n'
             '<noscript><a href="' + BASE + name + '">MIAU — открыть сайт</a></noscript>\n'
