@@ -179,3 +179,9 @@ Leaflet + тайлы OpenStreetMap, тонированы фильтром в п�
 
 ## Ассистент: раскладка, защита, онлайн-запись
 Как загрузить доработки в функцию и куда вписать ключ системы записи — `docs/booking-setup.md`. Правила диалога и источники — `docs/sales-dialog.md`.
+
+**Фото ENERGY из Unsplash (15.12).** Пилатес, растяжка, силовые и танцы — фото с unsplash.com (Unsplash License, бесплатно, указание автора не обязательно). Подключены прямыми ссылками на images.unsplash.com и тонируются классом `.tone` в `assets/ui.css`. Когда появятся свои фото — заменить на файлы в `assets/`.
+- Пилатес: unsplash.com/photos/woman-performs-pilates-on-a-reformer-machine-lKe5jm-Sypw (ROXANA POPOVICI)
+- Растяжка: unsplash.com/photos/a-woman-is-doing-a-yoga-pose-on-a-mat-MnrYmqIL1FE
+- Силовые: unsplash.com/photos/a-woman-in-a-sports-bra-holding-a-dumb-OB1BfxwwBHA
+- Танцы: unsplash.com/photos/a-young-woman-dancing-with-flowing-blonde-hair-sOYqoWidOFU
