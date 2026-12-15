@@ -6,7 +6,8 @@
    Поэтому правки через ?edit появляются в Тильде сами, примерно через 1–2 минуты после публикации. */
 (function () {
   var D = document, me = D.currentScript;
-  var B = (me && me.getAttribute('data-base')) || 'https://nikitazhuravlev229-star.github.io/miau-site/';
+  /* адрес сайта = откуда загружен сам загрузчик (…/assets/tilda-loader.js) — так сайт можно перенести на другой хостинг, поменяв только заглушку */
+  var B = (me && me.getAttribute('data-base')) || (me && me.src ? me.src.split('?')[0].replace(/assets\/tilda-loader\.js$/, '') : '') || 'https://nikitazhuravlev229-star.github.io/miau-site/';
   var PAGES = {
     'index.html': '/miau', 'napravleniya.html': '/napravleniya', 'body.html': '/body', 'energy.html': '/energy',
     'beauty.html': '/beauty', 'connection.html': '/connection', 'soul.html': '/soul', 'manifest.html': '/manifest',

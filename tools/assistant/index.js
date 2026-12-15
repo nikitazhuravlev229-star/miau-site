@@ -7,7 +7,9 @@
      GIGACHAT_SCOPE — GIGACHAT_API_PERS (физлицо) или GIGACHAT_API_B2B (ИП/юрлицо)
      TG_TOKEN       — токен бота от @BotFather
      TG_CHAT        — id чата администратора или группы
-     ALLOW_ORIGIN   — https://nikitazhuravlev229-star.github.io (или домен сайта)
+     ALLOW_ORIGIN   — адреса сайта через запятую: https://testshrift-ilg.tilda.ws,https://nikitazhuravlev229-star.github.io
+     MAX_TOKEN, MAX_CHAT — токен бота MAX (business.max.ru) и id рабочего чата: заявки уходят в MAX напрямую
+     MAX_API        — необязательно, по умолчанию https://platform-api.max.ru
      NODE_EXTRA_CA_CERTS=./russian_trusted_root_ca.pem — сертификат НУЦ Минцифры, нужен для GigaChat
    Вместо GigaChat можно любую модель с OpenAI-совместимым API (например, Kie.ai) — тогда задать:
      LLM_URL   — полный адрес, например https://api.kie.ai/<модель>/v1/chat/completions (точный путь — в docs.kie.ai)
@@ -156,7 +158,31 @@ function lead(p, context) {
   add('⚕️ Здоровье', d.health || d.healthNote);   /* особая категория персданных: отправляется только с отдельным согласием */
   add('Комментарий', d.comment);
   if (p.dialog) L.push('\nДиалог:\n' + String(p.dialog).slice(0, 2500));
-  return process.env.LEADS_BUCKET ? queueLead(L.join('\n'), context) : sendTelegram(L.join('\n'));
+  return deliver(L.join('\n'), context);
+}
+
+/* Куда уходит заявка. MAX (российский мессенджер) — напрямую из функции, без зарубежных серверов.
+   Если MAX не настроен или не ответил — заявка ложится в очередь LEADS_BUCKET (Россия) и не теряется. */
+async function deliver(text, context) {
+  if (process.env.MAX_TOKEN && process.env.MAX_CHAT) {
+    try { return await sendMax(text); }
+    catch (e) { console.error('max', String(e && e.message || e).slice(0, 200)); if (!process.env.LEADS_BUCKET) throw e; }
+  }
+  return process.env.LEADS_BUCKET ? queueLead(text, context) : sendTelegram(text);
+}
+
+/* MAX Bot API: POST {MAX_API}/messages?chat_id=… , токен только в заголовке Authorization.
+   MAX_API по умолчанию https://platform-api.max.ru (MAX объявлял переход на platform-api2.max.ru
+   с сертификатом НУЦ Минцифры — тогда задать MAX_API и NODE_EXTRA_CA_CERTS). */
+async function sendMax(text, ping) {
+  const base = (process.env.MAX_API || 'https://platform-api.max.ru').replace(/\/+$/, '');
+  const h = { Authorization: process.env.MAX_TOKEN, 'Content-Type': 'application/json' };
+  const r = ping
+    ? await fetch(base + '/me', { headers: h, signal: AbortSignal.timeout(10000) })
+    : await fetch(base + '/messages?chat_id=' + encodeURIComponent(process.env.MAX_CHAT), {
+        method: 'POST', headers: h, body: JSON.stringify({ text: String(text).slice(0, 3900), notify: true }), signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error('max ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  return r;
 }
 
 /* из российских дата-центров api.telegram.org недоступен, поэтому можно слать через посредника
@@ -188,9 +214,14 @@ async function diag(context) {
   try { const a = await chat([{ role: 'user', content: 'Привет! Где вы находитесь?' }], context); out.push('llm: OK — ' + a.reply.slice(0, 100) + ' (' + (Date.now() - t0) + ' мс)'); }
   catch (e) { out.push('llm: ' + (e.cause && e.cause.code || e.message) + ' (' + (Date.now() - t0) + ' мс)'); }
   const t1 = Date.now();
+  if (process.env.MAX_TOKEN) {
+    const t2 = Date.now();
+    try { await sendMax('', true); out.push('max: OK (' + (Date.now() - t2) + ' мс)'); }
+    catch (e) { out.push('max: ' + (e.cause && e.cause.code || (e.name === 'TimeoutError' ? 'timeout' : e.message)) + ' (' + (Date.now() - t2) + ' мс)'); }
+  }
   try { await sendTelegram('', true); out.push('telegram: OK (' + (Date.now() - t1) + ' мс)'); }
   catch (e) { out.push('telegram: ' + (e.cause && e.cause.code || (e.name === 'TimeoutError' ? 'timeout' : e.message)) + ' (' + (Date.now() - t1) + ' мс)'); }
-  out.push('env: ' + ['LLM_URL', 'LLM_KEY', 'LLM_MODEL', 'LLM_PROJECT', 'RELAY_URL', 'RELAY_SECRET', 'TG_TOKEN', 'TG_CHAT', 'ALLOW_ORIGIN'].map(k => k + (process.env[k] ? '✓' : '–')).join(' ') + (context && context.token ? ' сервисный-аккаунт✓' : ' сервисный-аккаунт–'));
+  out.push('env: ' + ['LLM_URL', 'LLM_KEY', 'LLM_MODEL', 'LLM_PROJECT', 'MAX_TOKEN', 'MAX_CHAT', 'LEADS_BUCKET', 'RELAY_URL', 'RELAY_SECRET', 'TG_TOKEN', 'TG_CHAT', 'ALLOW_ORIGIN'].map(k => k + (process.env[k] ? '✓' : '–')).join(' ') + (context && context.token ? ' сервисный-аккаунт✓' : ' сервисный-аккаунт–'));
   return { diag: out.map(x => x.replace(/bot\d+:[\w-]+/g, 'bot***')) };
 }
 
@@ -227,8 +258,11 @@ async function ackLeads(keys, context) {
 }
 
 module.exports.handler = async function (event, context) {
-  const origin = process.env.ALLOW_ORIGIN || 'https://nikitazhuravlev229-star.github.io';   /* не «*»: чужие сайты не могут пользоваться ассистентом из браузера */
-  const H = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json; charset=utf-8' };
+  /* ALLOW_ORIGIN — один адрес или несколько через запятую (Тильда, сайт на GitHub). Не «*»: чужие сайты не могут пользоваться ассистентом из браузера */
+  const allowed = String(process.env.ALLOW_ORIGIN || 'https://nikitazhuravlev229-star.github.io,https://testshrift-ilg.tilda.ws').split(',').map(x => x.trim().replace(/\/+$/, '')).filter(Boolean);
+  const reqOrigin = String(event.headers && (event.headers.Origin || event.headers.origin) || '').replace(/\/+$/, '');
+  const origin = allowed.includes(reqOrigin) ? reqOrigin : allowed[0];
+  const H = { 'Access-Control-Allow-Origin': origin, Vary: 'Origin', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json; charset=utf-8' };
   const res = (code, obj) => ({ statusCode: code, headers: H, body: JSON.stringify(obj) });
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: H, body: '' };
   if (event.httpMethod !== 'POST') return res(405, { error: 'method' });
