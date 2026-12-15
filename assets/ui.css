@@ -501,3 +501,9 @@ html,body{overscroll-behavior-x:none}
   .hero-fig>img.ph{left:auto;right:0;width:auto;height:100%;aspect-ratio:2/3;max-width:60%;object-fit:cover;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 28%);mask-image:linear-gradient(90deg,transparent 0,#000 28%)}
   .hero-fig>img.ph+div{background:linear-gradient(90deg,rgba(42,3,12,.92) 0%,rgba(42,3,12,.6) 45%,rgba(42,3,12,.05) 75%)!important}
 }
+
+/* Панель направления, где фото должно быть видно целиком (BEAUTY): в раскрытом виде на широком экране — без обрезки, справа */
+@media (min-width:1001px){
+  .dp-fit{background:#2A030C}
+  .dp-fit.on .dp-bg{object-fit:contain;object-position:100% 50%!important;transform:none;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18%);mask-image:linear-gradient(90deg,transparent 0,#000 18%)}
+}
