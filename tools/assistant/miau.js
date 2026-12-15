@@ -26,6 +26,7 @@ async function slots(q) {
 /* Заявка с выбранным окном: сначала записываем в систему, потом заявка уходит в Telegram как обычно.
    null — онлайн-запись не подключена или окно не выбрано; {conflict:true, alt} — время уже заняли. */
 async function bookLead(p) {
+  if (p && p.data) { delete p.data.health; delete p.data.healthNote; }   /* сведения о здоровье сайт не собирает — даже если их прислали */
   const d = p && p.type === 'book' && p.data;
   if (!d || !d.slot || !booking.enabled()) return null;
   const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$/.exec(String(d.slot));

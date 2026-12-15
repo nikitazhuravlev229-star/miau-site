@@ -112,7 +112,7 @@
         '<div><p class="bk-l">Время</p>' + chips('time', ['Утро, 10–13', 'День, 13–17', 'Вечер, 17–21', ['own', 'Другое']]) + '</div>' +
         '<label class="fld" data-own-time hidden><span class="bk-l">Своё время</span><input name="owntime" placeholder="Например, 19:30 или после 20" maxlength="40"></label>' +
         '<div><p class="bk-l">Специалист</p>' + chips('master', ['Любой свободный', 'Уже знаю, к кому — напишу в комментарии']) + '</div></div>',
-        contactStep(true)
+        contactStep(false)
       ],
       done: 'Администратор свяжется с тобой, чтобы подтвердить время.'
     },

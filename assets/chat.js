@@ -152,7 +152,7 @@
     bot('Есть что-то о здоровье, что важно знать мастеру? Например, беременность, травмы, давление, аллергия на масла. Это по желанию.');
     chips([['no', 'Нет, всё хорошо'], ['yes', 'Есть — напишу'], ['later', 'Обсужу с администратором']], 'health');
   }
-  function afterContacts() { return flow.kind === 'book' ? askHealth() : askConsent(); }
+  function afterContacts() { return askConsent(); }   /* сведения о здоровье на сайте не собираем: гостья говорит о них мастеру в студии */
   function askConsent() {
     var v = flow.v, rows = [];
     if (flow.kind === 'book') {

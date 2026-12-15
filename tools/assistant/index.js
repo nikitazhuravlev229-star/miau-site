@@ -87,7 +87,7 @@ async function gigaToken() {
 
 /* ключ: LLM_KEY, а если его нет — токен сервисного аккаунта функции (YandexGPT в том же облаке) */
 function llmHeaders(context) {
-  const h = { 'Content-Type': 'application/json' };
+  const h = { 'Content-Type': 'application/json', 'x-data-logging-enabled': 'false' };   /* Yandex не сохраняет переписку гостей у себя */
   const tok = process.env.LLM_KEY || (context && context.token && context.token.access_token);
   if (tok) h.Authorization = 'Bearer ' + tok;
   if (process.env.LLM_PROJECT) h['OpenAI-Project'] = process.env.LLM_PROJECT;
