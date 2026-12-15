@@ -53,10 +53,10 @@
 
   var DIRS = {
     body: { name: 'BODY Тело', items: ['Классический массаж', 'Авторский массаж', 'Уход за телом'] },
-    energy: { name: 'ENERGY Энергия', items: ['Силовая йога', 'Саундхилинг'] },
+    energy: { name: 'ENERGY Энергия', items: ['Силовая йога'] },
     beauty: { name: 'BEAUTY Красота', items: ['Маникюр', 'Педикюр', 'Макияж'] },
     connection: { name: 'CONNECTION Связь', items: ['Лекции'] },
-    soul: { name: 'SOUL Душа', items: ['Кундалини-практики'] }
+    soul: { name: 'SOUL Душа', items: ['Кундалини-практики', 'Саундхилинг'] }
   };
   var SUMS = [5000, 10000, 15000, 20000];
   function money(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₽'; }
