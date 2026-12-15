@@ -188,4 +188,4 @@ Leaflet + тайлы OpenStreetMap, тонированы фильтром в п�
 - Посетители Тильды получают сайт из Yandex Object Storage, бакет `miau-site-b1go8917` (публичное чтение объектов, CORS `*` на GET/HEAD).
 - Выкладка: `.github/workflows/deploy-ru.yml` при каждом пуше в `main` синхронизирует `*.html` и `assets/` в бакет (сервисный аккаунт `miau-site-deploy`, роль `storage.editor` только на этот бакет; секреты репозитория S3_ENDPOINT, S3_BUCKET, S3_REGION, S3_IDENTIFICATOR/S3_KEY_ID, S3_SECRET).
 - GitHub остаётся местом хранения кода и режима правки `?edit` (только для редакторов).
-- Заявки: функция шлёт их в MAX напрямую, если заданы MAX_TOKEN и MAX_CHAT; иначе — в очередь LEADS_BUCKET, откуда их забирает VPS Hostinger → Telegram (временно, до подключения MAX).
+- Заявки: функция шлёт их в MAX напрямую, если заданы MAX_TOKEN и MAX_CHAT; иначе — в очередь LEADS_BUCKET (Россия). Администратор смотрит очередь на странице `zayavki.html` (пароль = RELAY_SECRET функции; https://storage.yandexcloud.net/miau-site-b1go8917/zayavki.html). VPS Hostinger и Telegram отключены 15.12.2026.

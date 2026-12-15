@@ -246,7 +246,7 @@ async function queueLead(text, context) {
 async function pullLeads(context) {
   const r = await s3(context, 'GET', '?list-type=2&prefix=leads/&max-keys=20');
   if (!r.ok) throw new Error('storage list ' + r.status + ' ' + (await r.text()).slice(0, 200));
-  const keys = [...(await r.text()).matchAll(/<Key>([^<]+)<\/Key>/g)].map(m => m[1]);
+  const keys = [...(await r.text()).matchAll(/<Key>([^<]+)<\/Key>/g)].map(m => m[1]);   /* по возрастанию времени: имя файла начинается с Date.now() */
   const leads = [];
   for (const key of keys) { const g = await s3(context, 'GET', key); if (g.ok) leads.push({ key, text: await g.text() }); }
   return { token: process.env.TG_TOKEN, chat: process.env.TG_CHAT, leads };
@@ -274,7 +274,13 @@ module.exports.handler = async function (event, context) {
   const owner = same(p.secret, process.env.RELAY_SECRET) || same(p.testKey, process.env.RELAY_SECRET);
   if (!owner && limited(ip)) return res(429, { error: 'slow down' });   /* опрос очереди сервером и прогон тестов не съедают лимит посетителей */
   try {
-    if (p.pull || p.ack) { if (!same(p.secret, process.env.RELAY_SECRET)) return res(403, { error: 'secret' }); return res(200, p.ack ? await ackLeads(p.ack, context) : await pullLeads(context)); }
+    /* {inbox} — страница заявок zayavki.html (только заявки, без токенов мессенджеров); {pull}/{ack} — старый пересыльщик */
+    if (p.inbox || p.pull || p.ack) {
+      if (!same(p.secret, process.env.RELAY_SECRET)) return res(403, { error: 'secret' });
+      if (p.ack) return res(200, await ackLeads(p.ack, context));
+      const q = await pullLeads(context);
+      return res(200, p.inbox ? { leads: q.leads } : q);
+    }
     if (p.diag) { if (!owner) return res(403, { error: 'secret' }); return res(200, await diag(context)); }   /* проверка связи — только с секретом: иначе любой тратит запросы к модели и видит настройки */
     if (p.messages) return res(200, await miau.chat(p.messages, context, chat));
     if (p.slots) return res(200, await miau.slots(p.slots));

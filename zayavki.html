@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>MIAU — заявки</title>
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#EFE4D6;color:#2A030C;font:16px/1.5 'Manrope',system-ui,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:32px 20px 80px}
+  h1{font-family:'Unbounded',system-ui,sans-serif;font-weight:300;font-size:30px;margin:0 0 6px}
+  .muted{opacity:.7;font-size:14px}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:22px 0}
+  input{font:inherit;padding:11px 14px;border:1px solid rgba(42,3,12,.35);border-radius:999px;background:transparent;color:inherit;min-width:220px;flex:1}
+  button{font:600 14px/1 'Manrope',system-ui,sans-serif;padding:12px 18px;border-radius:999px;border:1px solid #2A030C;background:#2A030C;color:#EFE4D6;cursor:pointer}
+  button.ghost{background:transparent;color:#2A030C}
+  button:disabled{opacity:.4;cursor:default}
+  .lead{border-top:1px solid rgba(42,3,12,.2);padding:18px 0}
+  .lead pre{white-space:pre-wrap;word-break:break-word;font:15px/1.55 'Manrope',system-ui,sans-serif;margin:0 0 12px}
+  .lead .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .msg{margin:10px 0;font-size:14px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Заявки с сайта</h1>
+  <p class="muted">Новые записи и сертификаты. Заявки хранятся в Yandex Cloud (Россия), пока их не отметят обработанными. Перед отметкой перенеси заявку в журнал записи: после неё заявка удаляется.</p>
+  <div class="bar">
+    <input id="key" type="password" autocomplete="current-password" placeholder="Пароль администратора">
+    <button id="load">Показать заявки</button>
+    <button id="forget" class="ghost">Выйти</button>
+  </div>
+  <p class="msg" id="msg"></p>
+  <div id="list"></div>
+</main>
+<script>
+(function () {
+  var FN = 'https://functions.yandexcloud.net/d4enmgrvq6f5mestu4h1';
+  var K = 'miauInboxKey', key = document.getElementById('key'), list = document.getElementById('list'), msg = document.getElementById('msg');
+  try { key.value = sessionStorage.getItem(K) || ''; } catch (e) {}
+  function say(t) { msg.textContent = t; }
+  function call(body) {
+    return fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(r.status === 403 ? 'Неверный пароль' : 'Ошибка ' + r.status); return j; }); });
+  }
+  function load() {
+    var s = key.value.trim(); if (!s) return say('Введи пароль.');
+    try { sessionStorage.setItem(K, s); } catch (e) {}
+    say('Загружаю…');
+    call({ inbox: true, secret: s }).then(function (j) {
+      var leads = j.leads || []; list.innerHTML = '';
+      say(leads.length ? 'Заявок: ' + leads.length + (leads.length >= 20 ? ' (показаны первые 20 — отметь обработанные, чтобы увидеть остальные)' : '') : 'Новых заявок нет.');
+      leads.forEach(function (l) {
+        var d = document.createElement('div'); d.className = 'lead';
+        var ts = +(String(l.key).split('/')[1] || '').split('-')[0];
+        var pre = document.createElement('pre'); pre.textContent = (ts ? new Date(ts).toLocaleString('ru-RU') + '\n' : '') + l.text;
+        var row = document.createElement('div'); row.className = 'row';
+        var cp = document.createElement('button'); cp.className = 'ghost'; cp.textContent = 'Скопировать';
+        cp.onclick = function () { navigator.clipboard && navigator.clipboard.writeText(l.text).then(function () { cp.textContent = 'Скопировано'; }); };
+        var ok = document.createElement('button'); ok.textContent = 'Обработана — удалить';
+        ok.onclick = function () {
+          if (!confirm('Заявка удалится из очереди. Она уже перенесена в журнал записи?')) return;
+          ok.disabled = true;
+          call({ ack: [l.key], secret: key.value.trim() }).then(function () { d.remove(); }, function (e) { ok.disabled = false; say(e.message); });
+        };
+        row.appendChild(cp); row.appendChild(ok); d.appendChild(pre); d.appendChild(row); list.appendChild(d);
+      });
+    }, function (e) { list.innerHTML = ''; say(e.message === 'Failed to fetch' ? 'Нет связи с сервером заявок.' : e.message); });
+  }
+  document.getElementById('load').onclick = load;
+  key.addEventListener('keydown', function (e) { if (e.key === 'Enter') load(); });
+  document.getElementById('forget').onclick = function () { try { sessionStorage.removeItem(K); } catch (e) {} key.value = ''; list.innerHTML = ''; say(''); };
+  if (key.value) load();
+})();
+</script>
+</body>
+</html>
