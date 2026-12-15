@@ -52,7 +52,7 @@
   MIAU.isoDate = function (x) { return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
 
   var DIRS = {
-    body: { name: 'BODY Тело', items: ['Йога', 'Массаж', 'Массажные практики'] },
+    body: { name: 'BODY Тело', items: ['Классический массаж', 'Авторский массаж', 'Уход за телом'] },
     energy: { name: 'ENERGY Энергия', items: ['Силовая йога', 'Саундхилинг'] },
     beauty: { name: 'BEAUTY Красота', items: ['Маникюр', 'Педикюр', 'Макияж'] },
     connection: { name: 'CONNECTION Связь', items: ['Лекции'] },
