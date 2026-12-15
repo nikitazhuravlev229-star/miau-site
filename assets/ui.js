@@ -3,12 +3,14 @@
   var D = document;
   var RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var MIAU = window.MIAU = window.MIAU || {};
-  /* Куда отправлять заявки. Пока пусто: заявка собирается, но никуда не уходит.
-     Подключить: MIAU.endpoint = 'https://…' (Telegram-бот, CRM, Formspree) — придёт POST с JSON. */
+  /* Куда отправлять заявки: облачная функция в Yandex Cloud (tools/assistant) — она сохраняет заявку в закрытую папку
+     и шлёт администратору сигнал без данных клиента. */
   MIAU.endpoint = MIAU.endpoint || '';
+  /* Дата редакции текста согласия (dokumenty.html#soglasie). Меняешь текст согласия — меняй и дату: она пишется в каждую заявку. */
+  MIAU.consentVersion = '2026-12-15';
   /* Адрес облачной функции ассистента (tools/assistant). Обычно тот же, что endpoint. Пусто — чат работает без нейросети. */
   MIAU.chatEndpoint = MIAU.chatEndpoint || 'https://functions.yandexcloud.net/d4enmgrvq6f5mestu4h1';
-  MIAU.endpoint = MIAU.endpoint || MIAU.chatEndpoint;   /* заявки форм и чата идут туда же: функция кладёт их в очередь, сервер пересылает в Telegram */
+  MIAU.endpoint = MIAU.endpoint || MIAU.chatEndpoint;   /* заявки форм и чата идут туда же */
 
   MIAU.sendLead = async function (payload) {
     if (!MIAU.endpoint) return false;
@@ -298,7 +300,7 @@
     if (state.kind === 'cert') data.sum = sum || '';                       /* «Своя сумма» → число, а не «own» */
     if (data.time === 'own') { data.time = data.owntime || 'Своё — уточним'; delete data.owntime; }
     delete data.dateIso; if (!data.slot) delete data.slot;
-    var payload = { type: state.kind, source: 'form', data: data, consent: true, page: location.pathname, at: new Date().toISOString() };
+    var payload = { type: state.kind, source: 'form', data: data, consent: true, cv: MIAU.consentVersion, page: location.pathname, at: new Date().toISOString() };
     var panel = bk;
     var button = panel.querySelector('.bk-next');
     var fields = panel.querySelector('form');

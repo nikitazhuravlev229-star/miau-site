@@ -1,7 +1,7 @@
 /* MIAU — ассистент на сайте.
    Отвечает на вопросы (через MIAU.chatEndpoint → облачная функция → GigaChat),
    а запись и сертификат собирает сам, по шагам, и отправляет заявку в MIAU.endpoint
-   (та же облачная функция пересылает её в Telegram). Ключей и токенов здесь нет и быть не должно.
+   (та же облачная функция сохраняет её в закрытую папку Yandex Cloud). Ключей и токенов здесь нет и быть не должно.
    Без MIAU.chatEndpoint работает без нейросети: запись, сертификат и простые ответы. */
 (function () {
   var D = document, MIAU = window.MIAU = window.MIAU || {};
@@ -182,7 +182,7 @@
     Object.keys(v).forEach(function (k) { data[k] = Array.isArray(v[k]) ? v[k].join(k === 'dir' ? ',' : ', ') : v[k]; });
     delete data.dateIso;
     if (flow.kind === 'cert' && /^\d+$/.test(data.sum || '')) data.sum = MIAU.money ? MIAU.money(+data.sum) : data.sum + ' ₽';
-    var payload = { type: flow.kind, source: 'chat', data: data, consent: true, page: location.pathname, at: new Date().toISOString() };
+    var payload = { type: flow.kind, source: 'chat', data: data, consent: true, cv: MIAU.consentVersion, page: location.pathname, at: new Date().toISOString() };
     var kind = flow.kind;
     busy = true;
     var wait = add('ch-bot ch-wait', '<i></i><i></i><i></i>');
@@ -316,7 +316,7 @@
     'Комьюнити и ретриты': 'Ретриты — совместные занятия и выезды, в том числе банные.',
     'Кундалини-практики': 'Кундалини — дыхание, повторяющиеся движения, звук и медитация.'
   };
-  var ADMIN = 'Это подскажет администратор: напиши в Telegram или WhatsApp, контакты на странице «Контакты».';
+  var ADMIN = 'Это подскажет администратор: оставь заявку — с тобой свяжутся.';
   function match(s) {
     var list = Object.keys(ABOUT).filter(function (n) { return s.indexOf(n.toLowerCase().slice(0, 5)) > -1; });
     if (/массаж/.test(s) && !list.some(function (n) { return /массаж/i.test(n); })) list.push('Классический массаж', 'Авторский массаж');

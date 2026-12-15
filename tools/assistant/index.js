@@ -1,26 +1,9 @@
-/* MIAU — облачная функция для ассистента и заявок (Yandex Cloud Functions, Node.js 18+).
-   Один адрес на всё:
-     { messages: [...] }  → ответ ассистента через GigaChat
-     { type, data, ... }  → заявка с сайта (форма или чат) → сообщение в Telegram
-   Все ключи — в переменных окружения функции, НЕ в коде сайта:
-     GIGACHAT_KEY   — ключ авторизации из личного кабинета GigaChat (Basic)
-     GIGACHAT_SCOPE — GIGACHAT_API_PERS (физлицо) или GIGACHAT_API_B2B (ИП/юрлицо)
-     TG_TOKEN       — токен бота от @BotFather
-     TG_CHAT        — id чата администратора или группы
-     ALLOW_ORIGIN   — адреса сайта через запятую: https://testshrift-ilg.tilda.ws,https://nikitazhuravlev229-star.github.io
-     MAX_TOKEN, MAX_CHAT — токен бота MAX (business.max.ru) и id рабочего чата: заявки уходят в MAX напрямую
-     MAX_API        — необязательно, по умолчанию https://platform-api.max.ru
-     NODE_EXTRA_CA_CERTS=./russian_trusted_root_ca.pem — сертификат НУЦ Минцифры, нужен для GigaChat
-   Вместо GigaChat можно любую модель с OpenAI-совместимым API (например, Kie.ai) — тогда задать:
-     LLM_URL   — полный адрес, например https://api.kie.ai/<модель>/v1/chat/completions (точный путь — в docs.kie.ai)
-     LLM_KEY   — ключ API
-     LLM_MODEL — имя модели, если провайдер просит его в теле запроса (Kie не просит: модель в адресе)
-   Groq (бесплатный тариф, без карты): LLM_URL=https://api.groq.com/openai/v1/chat/completions, LLM_KEY=gsk_…, LLM_MODEL=openai/gpt-oss-120b
-   FreeLLMAPI (свой сервер-агрегатор бесплатных лимитов): LLM_URL=https://<сервер>/v1/chat/completions,
-     LLM_KEY=freellmapi-… (общий ключ из его панели), LLM_MODEL=одна конкретная модель (не auto — иначе ответы скачут по стилю)
-   Если LLM_URL задан, GigaChat не используется. */
+/* MIAU: форма и чат. Только YandexGPT и закрытая папка inbox в Object Storage (Россия).
+   О каждой новой заявке — короткий сигнал администратору без данных клиента (notify.js: MAX и/или почта).
+   Здесь нет API чтения и удаления заявок: их смотрят в консоли Yandex Cloud с личным входом. */
 const fs = require('fs');
 const crypto = require('crypto');
+const notify = require('./notify');
 const miau = require('./miau');   /* раскладка и синонимы, защита от взлома, правила продаж, онлайн-запись */
 const KB = fs.readFileSync(__dirname + '/kb.md', 'utf8');
 const DIRS = ['body', 'energy', 'beauty', 'connection', 'soul'];
@@ -58,33 +41,12 @@ action=book — когда она хочет записаться или ты р
 БАЗА ЗНАНИЙ:
 ${KB}`;
 
-/* сравнение секрета за постоянное время: по скорости ответа его не подобрать */
-function same(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || !b) return false;
-  const x = Buffer.from(a), y = Buffer.from(b);
-  return x.length === y.length && crypto.timingSafeEqual(x, y);
-}
-
 /* простая защита от перебора: не больше 20 запросов в 10 минут с адреса (в пределах одного экземпляра функции) */
 const hits = new Map();
 function limited(ip) {
   const now = Date.now(), arr = (hits.get(ip) || []).filter(t => now - t < 600000);
   arr.push(now); hits.set(ip, arr);
   return arr.length > 20;
-}
-
-let token = null, tokenExp = 0;
-async function gigaToken() {
-  if (token && Date.now() < tokenExp - 60000) return token;
-  const r = await fetch('https://ngw.devices.sberbank.ru:9443/api/v2/oauth', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', RqUID: crypto.randomUUID(), Authorization: 'Basic ' + process.env.GIGACHAT_KEY },
-    body: 'scope=' + (process.env.GIGACHAT_SCOPE || 'GIGACHAT_API_PERS')
-  });
-  if (!r.ok) throw new Error('gigachat oauth ' + r.status);
-  const j = await r.json();
-  token = j.access_token; tokenExp = j.expires_at || Date.now() + 25 * 60000;
-  return token;
 }
 
 /* ключ: LLM_KEY, а если его нет — токен сервисного аккаунта функции (YandexGPT в том же облаке) */
@@ -116,20 +78,17 @@ async function chat(messages, context) {
   const msgs = (Array.isArray(messages) ? messages : []).slice(-12)
     .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
     .map(m => ({ role: m.role, content: m.content.slice(0, 600) }));
+  if (process.env.LLM_URL !== 'https://ai.api.cloud.yandex.net/v1/chat/completions') throw new Error('model endpoint');
+  /* контакты и сведения о здоровье в чат не принимаем и в модель не отправляем: для записи есть форма */
+  const contacts = /(?:\d[\s().+-]*){7,}|@|https?:|t\.me\/|меня зовут|мо[её] имя|моя фамилия/iu;
+  const fullName = /(?:^|[^а-яё])[Яя] [А-ЯЁ][а-яё]+ [А-ЯЁ][а-яё]+/u;   /* «Я Анна Петрова» — без флага i, иначе ловит «записаться на массаж» */
+  const health = /беремен|аллерг|диагноз|заболев|болею|противопоказ|здоровь|диабет|лекарств|травм|операци[яию]|гипертони|болит/iu;
+  const user = msgs.filter(m => m.role === 'user').map(m => m.content);
+  if (user.some(t => contacts.test(t) || fullName.test(t))) return { reply: 'Я ИИ-ассистент MIAU. Контакты оставь в форме записи. Пожалуйста, не пиши в чат личные данные и сведения о здоровье. Время подтвердит администратор.', action: 'none', dir: [], svc: [] };
+  if (user.some(t => health.test(t))) return { reply: 'Про здоровье в чат лучше не писать — это мастер обсудит с тобой лично перед процедурой. Расскажи, чего хочется: расслабиться, снять напряжение, взбодриться или привести себя в порядок — подскажу, что выбрать.', action: 'none', dir: [], svc: [] };
   const all = [{ role: 'system', content: SYSTEM + miau.RULES }, ...msgs];
-  let r;
-  if (process.env.LLM_URL) {
-    const parts = /kie\.ai/.test(process.env.LLM_URL); /* Kie ждёт content массивом, остальные (FreeLLMAPI, OpenRouter…) — строкой */
-    const body = { messages: all.map(m => ({ role: m.role, content: parts ? [{ type: 'text', text: m.content }] : m.content })), stream: false, max_tokens: 400, temperature: 0.3 };
-    if (process.env.LLM_MODEL) body.model = process.env.LLM_MODEL;
-    r = await fetch(process.env.LLM_URL, { method: 'POST', headers: llmHeaders(context), body: JSON.stringify(body) });
-  } else {
-    r = await fetch('https://gigachat.devices.sberbank.ru/api/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await gigaToken() },
-      body: JSON.stringify({ model: 'GigaChat', temperature: 0.3, max_tokens: 400, messages: all })
-    });
-  }
+  const body = { messages: all, model: process.env.LLM_MODEL, stream: false, max_tokens: 400, temperature: 0.3 };
+  const r = await fetch(process.env.LLM_URL, {method: 'POST', headers: llmHeaders(context), body: JSON.stringify(body), signal: AbortSignal.timeout(24000), redirect: 'error'});
   if (!r.ok) throw new Error('llm ' + r.status + ' ' + (await r.text()).slice(0, 200));
   const j = await r.json();
   if (!j.choices || !j.choices[0]) throw new Error('llm ' + JSON.stringify(j).slice(0, 200)); /* Kie отдаёт ошибки и с кодом 200 */
@@ -152,84 +111,32 @@ function lead(p, context) {
   const add = (k, v) => { if (v) L.push(`${k}: ${String(v).slice(0, 300)}`); };
   if (p.type === 'cert') { add('Сумма', d.sum); add('Направление', dirName(d.dir)); add('Кому', d.to); add('От кого', d.from); add('Пожелание', d.wish); add('Получение', d.get); }
   else { add('Направления', dirName(d.dir)); add('Услуги', d.svc); add('День', d.date); add('Время', d.time === 'own' ? d.owntime : d.time); add('Специалист', d.master); }
-  add('Имя', d.name); add('Телефон', d.phone); add('Связь', d.channel);
+  add('Имя', d.name); add('Телефон', phoneRu(d.phone)); add('Связь', d.channel);
   const nick = /^@[A-Za-z][A-Za-z0-9_]{4,31}$/.test(d.tg || '') ? d.tg : '';
   add('Telegram', nick && `${nick} — https://t.me/${nick.slice(1)}`);
-  add('⚕️ Здоровье', d.health || d.healthNote);   /* особая категория персданных: отправляется только с отдельным согласием */
   add('Комментарий', d.comment);
-  if (p.dialog) L.push('\nДиалог:\n' + String(p.dialog).slice(0, 2500));
-  return deliver(L.join('\n'), context);
+  const cv = /^\d{4}-\d{2}-\d{2}$/.test(p.cv || '') ? p.cv : 'не передана';
+  L.push('Получено: ' + new Date().toISOString(), 'Согласие в запросе: да, редакция текста согласия от ' + cv);
+  return deliver(L.join('\n'), context, p.type === 'cert' ? 'сертификат' : 'запись');
 }
 
-/* Куда уходит заявка. MAX (российский мессенджер) — напрямую из функции, без зарубежных серверов.
-   Если MAX не настроен или не ответил — заявка ложится в очередь LEADS_BUCKET (Россия) и не теряется. */
-async function deliver(text, context) {
-  if (process.env.MAX_TOKEN && process.env.MAX_CHAT) {
-    try { return await sendMax(text); }
-    catch (e) { console.error('max', String(e && e.message || e).slice(0, 200)); if (!process.env.LEADS_BUCKET) throw e; }
-  }
-  return process.env.LEADS_BUCKET ? queueLead(text, context) : sendTelegram(text);
+/* только российские номера, как в форме и чате: +7 и код 3xx, 4xx, 8xx, 9xx */
+function phoneRu(v) {
+  let d = String(v || '').replace(/\D/g, '');
+  if (d.length === 10) d = '7' + d;
+  if (d.length === 11 && d[0] === '8') d = '7' + d.slice(1);
+  if (d.length !== 11 || d[0] !== '7' || !'3489'.includes(d[1])) return '';
+  return '+7 ' + d.slice(1, 4) + ' ' + d.slice(4, 7) + '-' + d.slice(7, 9) + '-' + d.slice(9);
 }
 
-/* MAX Bot API: POST {MAX_API}/messages?chat_id=… , токен только в заголовке Authorization.
-   MAX_API по умолчанию https://platform-api.max.ru (MAX объявлял переход на platform-api2.max.ru
-   с сертификатом НУЦ Минцифры — тогда задать MAX_API и NODE_EXTRA_CA_CERTS). */
-async function sendMax(text, ping) {
-  const base = (process.env.MAX_API || 'https://platform-api.max.ru').replace(/\/+$/, '');
-  const h = { Authorization: process.env.MAX_TOKEN, 'Content-Type': 'application/json' };
-  const r = ping
-    ? await fetch(base + '/me', { headers: h, signal: AbortSignal.timeout(10000) })
-    : await fetch(base + '/messages?chat_id=' + encodeURIComponent(process.env.MAX_CHAT), {
-        method: 'POST', headers: h, body: JSON.stringify({ text: String(text).slice(0, 3900), notify: true }), signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error('max ' + r.status + ' ' + (await r.text()).slice(0, 200));
-  return r;
+async function deliver(text, context, kind) {
+  if (process.env.LEADS_BUCKET !== 'miau-leads-b1go8917') throw new Error('private storage not configured');
+  const id = Date.now() + '-' + crypto.randomBytes(8).toString('hex');
+  const r = await s3(context, 'PUT', 'inbox/' + id + '.txt', text);
+  if (!r.ok) throw new Error('private storage write ' + r.status);
+  /* заявка уже сохранена: сбой уведомления не должен превращаться в ошибку для гостьи */
+  try { await notify.send(kind); } catch (e) { console.error('MIAU_NOTIFY_FAIL ' + String(e && e.message || e).slice(0, 120)); }
 }
-
-/* из российских дата-центров api.telegram.org недоступен, поэтому можно слать через посредника
-   (Google Apps Script, tools/assistant/relay.gs): RELAY_URL + RELAY_SECRET. Без них — напрямую в Telegram. */
-async function sendTelegram(text, ping) {
-  if (process.env.RELAY_URL) {
-    const body = JSON.stringify({ secret: process.env.RELAY_SECRET, token: process.env.TG_TOKEN, chat: process.env.TG_CHAT, text, ping: !!ping });
-    let r;
-    for (let i = 0; ; i++) { /* связь Россия → зарубежный сервер иногда не устанавливается с первого раза — повторяем только неудачное подключение, чтобы не задвоить заявку */
-      try { r = await fetch(process.env.RELAY_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(18000) }); break; }
-      catch (e) { const c = String(e.cause && e.cause.code || ''); if (i >= 1 || !/CONNECT|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT/.test(c)) throw e; }
-    }
-    const j = await r.json().catch(() => ({}));
-    if (!j.ok) throw new Error('relay ' + r.status + ' ' + JSON.stringify(j).slice(0, 200));
-    return j;
-  }
-  const r = await fetch(`https://api.telegram.org/bot${process.env.TG_TOKEN}/${ping ? 'getMe' : 'sendMessage'}`, ping ? { signal: AbortSignal.timeout(10000) } : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: process.env.TG_CHAT, text, disable_web_page_preview: true }), signal: AbortSignal.timeout(15000)
-  });
-  if (!r.ok) throw new Error('telegram ' + r.status + ' ' + (await r.text()).slice(0, 200));
-  return r;
-}
-
-/* проверка связи: {"diag":true} — доступны ли модель и Telegram из функции */
-async function diag(context) {
-  const out = [];
-  const t0 = Date.now();
-  try { const a = await chat([{ role: 'user', content: 'Привет! Где вы находитесь?' }], context); out.push('llm: OK — ' + a.reply.slice(0, 100) + ' (' + (Date.now() - t0) + ' мс)'); }
-  catch (e) { out.push('llm: ' + (e.cause && e.cause.code || e.message) + ' (' + (Date.now() - t0) + ' мс)'); }
-  const t1 = Date.now();
-  if (process.env.MAX_TOKEN) {
-    const t2 = Date.now();
-    try { await sendMax('', true); out.push('max: OK (' + (Date.now() - t2) + ' мс)'); }
-    catch (e) { out.push('max: ' + (e.cause && e.cause.code || (e.name === 'TimeoutError' ? 'timeout' : e.message)) + ' (' + (Date.now() - t2) + ' мс)'); }
-  }
-  try { await sendTelegram('', true); out.push('telegram: OK (' + (Date.now() - t1) + ' мс)'); }
-  catch (e) { out.push('telegram: ' + (e.cause && e.cause.code || (e.name === 'TimeoutError' ? 'timeout' : e.message)) + ' (' + (Date.now() - t1) + ' мс)'); }
-  out.push('env: ' + ['LLM_URL', 'LLM_KEY', 'LLM_MODEL', 'LLM_PROJECT', 'MAX_TOKEN', 'MAX_CHAT', 'LEADS_BUCKET', 'RELAY_URL', 'RELAY_SECRET', 'TG_TOKEN', 'TG_CHAT', 'ALLOW_ORIGIN'].map(k => k + (process.env[k] ? '✓' : '–')).join(' ') + (context && context.token ? ' сервисный-аккаунт✓' : ' сервисный-аккаунт–'));
-  return { diag: out.map(x => x.replace(/bot\d+:[\w-]+/g, 'bot***')) };
-}
-
-/* Очередь заявок в Object Storage (тот же Яндекс-облачный каталог).
-   Из России до Telegram и до зарубежных серверов не достучаться, а зарубежный сервер до Яндекса — может.
-   Поэтому функция кладёт заявку в закрытый бакет LEADS_BUCKET, а сервер (tools/assistant/vps/poller.py)
-   раз в 10 секунд забирает её ({pull}) и после доставки в Telegram подтверждает ({ack}) — тогда заявка удаляется.
-   Нужна роль storage.editor у сервисного аккаунта функции. */
 const S3 = 'https://storage.yandexcloud.net/';
 function s3(context, method, path, body) {
   return fetch(S3 + process.env.LEADS_BUCKET + '/' + path, {
@@ -238,31 +145,12 @@ function s3(context, method, path, body) {
     signal: AbortSignal.timeout(10000)
   });
 }
-async function queueLead(text, context) {
-  const key = 'leads/' + Date.now() + '-' + crypto.randomBytes(4).toString('hex') + '.txt';
-  const r = await s3(context, 'PUT', key, text);
-  if (!r.ok) throw new Error('storage put ' + r.status + ' ' + (await r.text()).slice(0, 200));
-}
-async function pullLeads(context) {
-  const r = await s3(context, 'GET', '?list-type=2&prefix=leads/&max-keys=20');
-  if (!r.ok) throw new Error('storage list ' + r.status + ' ' + (await r.text()).slice(0, 200));
-  const keys = [...(await r.text()).matchAll(/<Key>([^<]+)<\/Key>/g)].map(m => m[1]);   /* по возрастанию времени: имя файла начинается с Date.now() */
-  const leads = [];
-  for (const key of keys) { const g = await s3(context, 'GET', key); if (g.ok) leads.push({ key, text: await g.text() }); }
-  return { token: process.env.TG_TOKEN, chat: process.env.TG_CHAT, leads };
-}
-async function ackLeads(keys, context) {
-  let n = 0;
-  for (const key of (Array.isArray(keys) ? keys : []).filter(k => /^leads\/[\w.-]+$/.test(k))) { const d = await s3(context, 'DELETE', key); if (d.ok || d.status === 204) n++; }
-  return { ok: true, deleted: n };
-}
-
 module.exports.handler = async function (event, context) {
-  /* ALLOW_ORIGIN — один адрес или несколько через запятую (Тильда, сайт на GitHub). Не «*»: чужие сайты не могут пользоваться ассистентом из браузера */
-  const allowed = String(process.env.ALLOW_ORIGIN || 'https://nikitazhuravlev229-star.github.io,https://testshrift-ilg.tilda.ws').split(',').map(x => x.trim().replace(/\/+$/, '')).filter(Boolean);
+  /* ALLOW_ORIGIN — один адрес или несколько через запятую (Тильда, сайт в Object Storage). Не «*»: чужие сайты не могут пользоваться ассистентом из браузера */
+  const allowed = String(process.env.ALLOW_ORIGIN || 'https://testshrift-ilg.tilda.ws,https://storage.yandexcloud.net').split(',').map(x => x.trim().replace(/\/+$/, '')).filter(Boolean);
   const reqOrigin = String(event.headers && (event.headers.Origin || event.headers.origin) || '').replace(/\/+$/, '');
   const origin = allowed.includes(reqOrigin) ? reqOrigin : allowed[0];
-  const H = { 'Access-Control-Allow-Origin': origin, Vary: 'Origin', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json; charset=utf-8' };
+  const H = { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': origin, Vary: 'Origin', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json; charset=utf-8' };
   const res = (code, obj) => ({ statusCode: code, headers: H, body: JSON.stringify(obj) });
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: H, body: '' };
   if (event.httpMethod !== 'POST') return res(405, { error: 'method' });
@@ -271,28 +159,19 @@ module.exports.handler = async function (event, context) {
     || (event.headers && (event.headers['X-Forwarded-For'] || event.headers['x-forwarded-for']) || '').split(',').pop().trim() || 'x';
   let p;
   try { p = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString() : event.body); } catch (e) { return res(400, { error: 'json' }); }
-  const owner = same(p.secret, process.env.RELAY_SECRET) || same(p.testKey, process.env.RELAY_SECRET);
-  if (!owner && limited(ip)) return res(429, { error: 'slow down' });   /* опрос очереди сервером и прогон тестов не съедают лимит посетителей */
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return res(400, { error: 'json' });
+  if (p.pull || p.ack || p.diag || p.testKey || p.secret) return res(403, {error:'disabled'});
+  if (limited(ip)) return res(429, {error:'slow down'});
   try {
-    /* {inbox} — страница заявок zayavki.html (только заявки, без токенов мессенджеров); {pull}/{ack} — старый пересыльщик */
-    if (p.inbox || p.pull || p.ack) {
-      if (!same(p.secret, process.env.RELAY_SECRET)) return res(403, { error: 'secret' });
-      if (p.ack) return res(200, await ackLeads(p.ack, context));
-      const q = await pullLeads(context);
-      return res(200, p.inbox ? { leads: q.leads } : q);
-    }
-    if (p.diag) { if (!owner) return res(403, { error: 'secret' }); return res(200, await diag(context)); }   /* проверка связи — только с секретом: иначе любой тратит запросы к модели и видит настройки */
     if (p.messages) return res(200, await miau.chat(p.messages, context, chat));
     if (p.slots) return res(200, await miau.slots(p.slots));
-    if (!p.consent || !p.data || !p.data.phone) return res(400, { error: 'lead' });
+    if (p.consent !== true || !p.data || typeof p.data !== 'object' || !phoneRu(p.data.phone)) return res(400, { error: 'lead' });
     const booked = await miau.bookLead(p);
     if (booked && booked.conflict) return res(409, { error: 'slot_taken', alt: booked.alt || [] });
     await lead(p, context);
     return res(200, { ok: true, booked: Boolean(booked && booked.ok) });
   } catch (e) {
-    console.error(e);
-    /* причина без ключей и токенов: код ответа и текст ошибки сервиса */
-    /* подробности сбоя — только владельцу (с секретом); посетителю — без внутренних адресов и названий */
-    return res(502, owner ? { error: 'upstream', detail: String(e && e.message || e).replace(/bot\d+:[\w-]+/g, 'bot***').slice(0, 300) } : { error: 'upstream' });
+    console.error('MIAU_UPSTREAM_ERROR');
+    return res(502, {error:'upstream'});
   }
 };

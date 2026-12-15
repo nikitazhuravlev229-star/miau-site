@@ -36,11 +36,11 @@ jobs:
           $S3 sync /tmp/site "s3://$S3_BUCKET" --delete --cache-control "public, max-age=300" \
             --exclude "*.html" --exclude "*.js" --exclude "*.css" --exclude "*.json" --exclude "*.woff2"
           # текст с кодировкой UTF-8 и коротким кэшем, чтобы правки появлялись быстро
-          $S3 sync /tmp/site "s3://$S3_BUCKET" --exclude "*" --include "*.html" --content-type "text/html; charset=utf-8" --cache-control "public, max-age=60"
-          $S3 sync /tmp/site "s3://$S3_BUCKET" --exclude "*" --include "*.js" --content-type "text/javascript; charset=utf-8" --cache-control "public, max-age=60"
-          $S3 sync /tmp/site "s3://$S3_BUCKET" --exclude "*" --include "*.css" --content-type "text/css; charset=utf-8" --cache-control "public, max-age=60"
-          $S3 sync /tmp/site "s3://$S3_BUCKET" --exclude "*" --include "*.json" --content-type "application/json; charset=utf-8" --cache-control "public, max-age=60"
-          $S3 sync /tmp/site "s3://$S3_BUCKET" --exclude "*" --include "*.woff2" --content-type "font/woff2" --cache-control "public, max-age=604800"
+          $S3 sync /tmp/site "s3://$S3_BUCKET" --delete --exclude "*" --include "*.html" --content-type "text/html; charset=utf-8" --cache-control "public, max-age=60"
+          $S3 sync /tmp/site "s3://$S3_BUCKET" --delete --exclude "*" --include "*.js" --content-type "text/javascript; charset=utf-8" --cache-control "public, max-age=60"
+          $S3 sync /tmp/site "s3://$S3_BUCKET" --delete --exclude "*" --include "*.css" --content-type "text/css; charset=utf-8" --cache-control "public, max-age=60"
+          $S3 sync /tmp/site "s3://$S3_BUCKET" --delete --exclude "*" --include "*.json" --content-type "application/json; charset=utf-8" --cache-control "public, max-age=60"
+          $S3 sync /tmp/site "s3://$S3_BUCKET" --delete --exclude "*" --include "*.woff2" --content-type "font/woff2" --cache-control "public, max-age=604800"
       - name: CORS (Тильда загружает страницы и шрифты из бакета)
         if: steps.chk.outputs.go == '1'
         run: |
