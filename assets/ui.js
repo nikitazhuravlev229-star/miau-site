@@ -53,7 +53,7 @@
 
   var DIRS = {
     body: { name: 'BODY Тело', items: ['Классический массаж', 'Авторский массаж', 'Уход за телом'] },
-    energy: { name: 'ENERGY Энергия', items: ['Силовая йога'] },
+    energy: { name: 'ENERGY Энергия', items: ['Пилатес', 'Йога', 'Растяжка', 'Силовые тренировки', 'Танцы'] },
     beauty: { name: 'BEAUTY Красота', items: ['Маникюр', 'Педикюр', 'Макияж'] },
     connection: { name: 'CONNECTION Связь', items: ['Лекции'] },
     soul: { name: 'SOUL Душа', items: ['Кундалини-практики', 'Саундхилинг'] }
