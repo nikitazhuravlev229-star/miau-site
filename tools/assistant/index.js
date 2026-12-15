@@ -19,6 +19,7 @@
    Если LLM_URL задан, GigaChat не используется. */
 const fs = require('fs');
 const crypto = require('crypto');
+const miau = require('./miau');   /* раскладка и синонимы, защита от взлома, правила продаж, онлайн-запись */
 const KB = fs.readFileSync(__dirname + '/kb.md', 'utf8');
 const DIRS = ['body', 'energy', 'beauty', 'connection', 'soul'];
 const NAMES = { body: 'BODY Тело', energy: 'ENERGY Энергия', beauty: 'BEAUTY Красота', connection: 'CONNECTION Связь', soul: 'SOUL Душа' };
@@ -113,7 +114,7 @@ async function chat(messages, context) {
   const msgs = (Array.isArray(messages) ? messages : []).slice(-12)
     .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
     .map(m => ({ role: m.role, content: m.content.slice(0, 600) }));
-  const all = [{ role: 'system', content: SYSTEM }, ...msgs];
+  const all = [{ role: 'system', content: SYSTEM + miau.RULES }, ...msgs];
   let r;
   if (process.env.LLM_URL) {
     const parts = /kie\.ai/.test(process.env.LLM_URL); /* Kie ждёт content массивом, остальные (FreeLLMAPI, OpenRouter…) — строкой */
@@ -241,10 +242,13 @@ module.exports.handler = async function (event, context) {
   try {
     if (p.pull || p.ack) { if (!same(p.secret, process.env.RELAY_SECRET)) return res(403, { error: 'secret' }); return res(200, p.ack ? await ackLeads(p.ack, context) : await pullLeads(context)); }
     if (p.diag) { if (!owner) return res(403, { error: 'secret' }); return res(200, await diag(context)); }   /* проверка связи — только с секретом: иначе любой тратит запросы к модели и видит настройки */
-    if (p.messages) return res(200, await chat(p.messages, context));
+    if (p.messages) return res(200, await miau.chat(p.messages, context, chat));
+    if (p.slots) return res(200, await miau.slots(p.slots));
     if (!p.consent || !p.data || !p.data.phone) return res(400, { error: 'lead' });
+    const booked = await miau.bookLead(p);
+    if (booked && booked.conflict) return res(409, { error: 'slot_taken', alt: booked.alt || [] });
     await lead(p, context);
-    return res(200, { ok: true });
+    return res(200, { ok: true, booked: Boolean(booked && booked.ok) });
   } catch (e) {
     console.error(e);
     /* причина без ключей и токенов: код ответа и текст ошибки сервиса */

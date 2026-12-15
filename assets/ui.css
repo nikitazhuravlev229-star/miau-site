@@ -120,6 +120,7 @@
 .bk-date b{font:400 22px/1 'Unbounded',sans-serif}
 .bk-date small{font:500 12px/1 'Manrope',sans-serif;text-transform:uppercase;letter-spacing:.08em}
 .fld{display:flex;flex-direction:column;gap:8px}
+.bk [hidden]{display:none}
 .fld input,.fld textarea{font:400 16px/1.4 'Manrope',sans-serif;color:#2A030C;background:transparent;border:0;border-bottom:1px solid rgba(42,3,12,.35);padding:10px 0;border-radius:0;outline:none;transition:border-color .3s ease}
 .fld input:focus,.fld textarea:focus{border-bottom-color:#2A030C;box-shadow:0 1px 0 #2A030C}
 .fld textarea{resize:vertical;min-height:72px}

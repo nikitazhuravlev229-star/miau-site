@@ -22,13 +22,34 @@
         signal: controller.signal,
         keepalive: true
       });
-      return response.ok && (await response.json()).ok === true;
+      var body = null; try { body = await response.json(); } catch (e) { body = null; }
+      MIAU.lastLeadReply = body;
+      MIAU.lastLeadError = response.ok && body && body.ok === true ? null : { status: response.status, error: body && body.error, alt: body && body.alt };
+      return !MIAU.lastLeadError;
     } catch (error) {
+      MIAU.lastLeadError = { status: 0 };
       return false;
     } finally {
       clearTimeout(timer);
     }
   };
+
+  /* Реальные свободные окна из системы записи (YCLIENTS / Altegio / свой сервер — настраивается в функции).
+     Возвращает null, если онлайн-запись не подключена или не ответила: тогда форма работает как раньше. */
+  /* Включить, когда в функцию добавлена онлайн-запись (tools/assistant/miau.js): иначе старая функция ответит ошибкой 400. */
+  MIAU.liveSlots = MIAU.liveSlots != null ? MIAU.liveSlots : false;
+  MIAU.slots = async function (iso, svc) {
+    if (!MIAU.liveSlots || MIAU.bookingOff || !MIAU.chatEndpoint || !/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return null;
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 9000);
+    try {
+      var r = await fetch(MIAU.chatEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slots: { date: iso, svc: svc || [] } }), signal: controller.signal });
+      var j = await r.json();
+      if (!j || j.enabled === false || j.error === 'lead') { MIAU.bookingOff = true; return null; }   /* функция ещё без онлайн-записи */
+      return j && Array.isArray(j.times) ? j : null;
+    } catch (e) { return null; } finally { clearTimeout(timer); }
+  };
+  MIAU.isoDate = function (x) { return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
 
   var DIRS = {
     body: { name: 'BODY Тело', items: ['Йога', 'Массаж', 'Массажные практики'] },
@@ -61,7 +82,7 @@
     for (var i = 0; i < 14; i++) {
       var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i);
       var label = wd[x.getDay()];
-      out.push('<button type="button" class="chip bk-date" aria-pressed="false" data-v="' + x.getDate() + ' ' + mn[x.getMonth()] + ' (' + label + ')"><small>' + label + '</small><b>' + x.getDate() + '</b><small>' + mn[x.getMonth()] + '</small></button>');
+      out.push('<button type="button" class="chip bk-date" aria-pressed="false" data-iso="' + MIAU.isoDate(x) + '" data-v="' + x.getDate() + ' ' + mn[x.getMonth()] + ' (' + label + ')"><small>' + label + '</small><b>' + x.getDate() + '</b><small>' + mn[x.getMonth()] + '</small></button>');
     }
     return '<div class="chips bk-dates" data-name="date">' + out.join('') + '</div>';
   }
@@ -137,6 +158,8 @@
       state.v[name] = multi ? [].filter.call(g.children, function (x) { return x.getAttribute('aria-pressed') === 'true'; }).map(function (x) { return x.dataset.v; }).join(',') : (on ? c.dataset.v : '');
       if (name === 'dir' && kind === 'book') svc(state.v.dir);
       if (name === 'channel') { var tg = bk.querySelector('[data-tg]'); tg.hidden = state.v.channel !== 'Telegram'; if (!tg.hidden) tg.querySelector('input').focus(); }
+      if (name === 'date' && kind === 'book') { state.v.dateIso = on ? c.dataset.iso : ''; liveTimes(); }
+      if (name === 'time') state.v.slot = g.hasAttribute('data-live') && on ? state.v.dateIso + ' ' + c.dataset.v : '';
       if (name === 'time') { var ot = bk.querySelector('[data-own-time]'); ot.hidden = state.v.time !== 'own'; if (!ot.hidden) ot.querySelector('input').focus(); }
       if (kind === 'cert') {
         if (name === 'sum') { state.v.dir = ''; clearGroup('dir'); }
@@ -236,6 +259,28 @@
     if (state.i < n - 1) return go(state.i + 1);
     submit();
   }
+  /* окна на выбранный день: реальные — если подключена система записи, иначе прежние «утро/день/вечер» */
+  var liveSeq = 0;
+  async function liveTimes(note) {
+    var g = bk && bk.querySelector('.chips[data-name="time"]'); if (!g) return;
+    if (!g.dataset.base) g.dataset.base = g.innerHTML;
+    var seq = ++liveSeq, panel = bk, iso = state.v.dateIso;
+    state.v.time = ''; state.v.slot = '';
+    var restore = function () { g.innerHTML = g.dataset.base; g.removeAttribute('data-live'); var m = panel.querySelector('[data-slot-msg]'); m && m.remove(); };
+    if (!iso || MIAU.bookingOff) return restore();
+    g.setAttribute('aria-busy', 'true');
+    var res = await MIAU.slots(iso, (state.v.svc || '').split(',').filter(Boolean));
+    if (seq !== liveSeq || bk !== panel) return;
+    g.removeAttribute('aria-busy');
+    if (!res) return restore();
+    g.setAttribute('data-live', '');
+    panel.querySelector('[data-own-time]').hidden = true;
+    g.innerHTML = res.times.map(function (t) { return '<button type="button" class="chip" aria-pressed="false" data-v="' + esc(t.time) + '">' + esc(t.time) + '</button>'; }).join('');
+    var msg = panel.querySelector('[data-slot-msg]');
+    if (!msg) { msg = el('<p class="body" data-slot-msg></p>'); g.parentNode.appendChild(msg); }
+    msg.textContent = note || (res.times.length ? '' : 'На этот день свободных окон нет — выбери другой.');
+    msg.hidden = !msg.textContent;
+  }
   async function submit() {
     var v = state.v, rows = [], sum = '';
     if (state.kind === 'book') {
@@ -252,6 +297,7 @@
     if (!(data.health || '').trim() || !v.hconsent) delete data.health; else data.health = data.health.trim();
     if (state.kind === 'cert') data.sum = sum || '';                       /* «Своя сумма» → число, а не «own» */
     if (data.time === 'own') { data.time = data.owntime || 'Своё — уточним'; delete data.owntime; }
+    delete data.dateIso; if (!data.slot) delete data.slot;
     var payload = { type: state.kind, source: 'form', data: data, consent: true, page: location.pathname, at: new Date().toISOString() };
     var panel = bk;
     var button = panel.querySelector('.bk-next');
@@ -271,6 +317,13 @@
     if (bk !== panel) return;
     fields.inert = false;
     state.pending = button.disabled = back.disabled = false;
+    if (!accepted && MIAU.lastLeadError && MIAU.lastLeadError.error === 'slot_taken') {
+      var whenIdx = [].indexOf.call(bk.querySelectorAll('.bk-step'), bk.querySelector('.bk-step[data-step="when"]'));
+      button.textContent = 'Дальше';
+      go(whenIdx);
+      liveTimes('Это время только что заняли. Выбери другое — список обновлён.');
+      return;
+    }
     if (!accepted) {
       error.textContent = 'Подтверждение не получено. Проверь соединение и попробуй ещё раз.';
       error.hidden = false;
@@ -278,6 +331,7 @@
       fields.scrollTop = fields.scrollHeight;
       return;
     }
+    if (data.slot && MIAU.lastLeadReply && MIAU.lastLeadReply.booked) bk.querySelector('.bk-done .bk-q').textContent = 'Ты записана';
     bk.querySelector('[data-sum]').innerHTML = rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1] || '—') + '</dd></div>'; }).join('');
     [].forEach.call(bk.querySelectorAll('.bk-step'), function (s) { s.classList.remove('cur'); });
     bk.querySelector('.bk-done').classList.add('cur');

@@ -88,7 +88,7 @@
   /* ---------- сценарии: запись и сертификат ---------- */
   function days() {
     var out = [], d = new Date();
-    for (var i = 0; i < 7; i++) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i); var v = x.getDate() + ' ' + MN[x.getMonth()] + ' (' + WD[x.getDay()] + ')'; out.push([v, v]); }
+    for (var i = 0; i < 7; i++) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i); var v = x.getDate() + ' ' + MN[x.getMonth()] + ' (' + WD[x.getDay()] + ')'; out.push([v, v]); if (MIAU.isoDate) DAYISO[v] = MIAU.isoDate(x); }
     return out.concat([['Любой', 'Любой день']]);
   }
   function services(dirs) {
@@ -108,7 +108,24 @@
     bot('Какие услуги?'); chips(s.map(function (x) { return [x, x]; }), 'svc', true);
   }
   function askDay() { bot('Какой день удобен?'); chips(days(), 'date'); }
-  function askTime() { bot('А время?'); chips([['Утро, 10–13', 'Утро, 10–13'], ['День, 13–17', 'День, 13–17'], ['Вечер, 17–21', 'Вечер, 17–21'], ['own', 'Другое']], 'time'); }
+  var DAYISO = {};
+  /* если подключена система записи — показываем реальные свободные окна */
+  async function askTime() {
+    var iso = DAYISO[flow.v.date];
+    if (iso && typeof MIAU.slots === 'function' && !MIAU.bookingOff) {
+      busy = true; var wait = add('ch-bot ch-wait', '<i></i><i></i><i></i>');
+      var res = await MIAU.slots(iso, flow.v.svc || []);
+      wait.remove(); busy = false;
+      if (res) {
+        flow.v.dateIso = iso;
+        if (!res.times.length) { bot('На этот день свободных окон нет. Выбери другой день.'); return chips(days(), 'date'); }
+        bot('Свободное время:');
+        return chips(res.times.map(function (t) { return ['slot:' + t.time, t.time]; }), 'time');
+      }
+    }
+    askTimeBase();
+  }
+  function askTimeBase() { bot('А время?'); chips([['Утро, 10–13', 'Утро, 10–13'], ['День, 13–17', 'День, 13–17'], ['Вечер, 17–21', 'Вечер, 17–21'], ['own', 'Другое']], 'time'); }
   function startCert() {
     flow = { kind: 'cert', v: {} };
     bot('На какую сумму сертификат? Или можно на направление.');
@@ -163,6 +180,7 @@
   async function submit() {
     var v = flow.v, data = {};
     Object.keys(v).forEach(function (k) { data[k] = Array.isArray(v[k]) ? v[k].join(k === 'dir' ? ',' : ', ') : v[k]; });
+    delete data.dateIso;
     if (flow.kind === 'cert' && /^\d+$/.test(data.sum || '')) data.sum = MIAU.money ? MIAU.money(+data.sum) : data.sum + ' ₽';
     var payload = { type: flow.kind, source: 'chat', data: data, consent: true, page: location.pathname, at: new Date().toISOString() };
     var kind = flow.kind;
@@ -171,11 +189,17 @@
     var accepted = typeof MIAU.sendLead === 'function' && await MIAU.sendLead(payload);
     wait.remove();
     busy = false;
+    if (!accepted && MIAU.lastLeadError && MIAU.lastLeadError.error === 'slot_taken') {
+      bot('Это время только что заняли. Выбери другое.');
+      delete v.slot; delete v.time;
+      return askTime();
+    }
     if (!accepted) {
       bot('Подтверждение не получено. Проверь соединение и попробуй ещё раз. Данные сохранены в этом окне.');
       return askConsent();
     }
-    bot('Заявка принята. Администратор свяжется с тобой' +
+    if (kind === 'book' && v.slot && MIAU.lastLeadReply && MIAU.lastLeadReply.booked) bot('Готово, ты записана: ' + v.date + ', ' + v.time + '. Администратор свяжется' + (v.channel && v.channel !== 'Позвонить' ? ' в ' + v.channel : ' по телефону') + ', если понадобится что-то уточнить.');
+    else bot('Заявка принята. Администратор свяжется с тобой' +
       (v.channel && v.channel !== 'Позвонить' ? ' в ' + v.channel : ' по телефону') +
       ', чтобы подтвердить ' + (kind === 'book' ? 'время.' : 'детали.'));
     flow = null;
@@ -189,6 +213,7 @@
     if (key === 'dir') { v.dir = val; return val.length ? askSvc() : askDay(); }
     if (key === 'svc') { v.svc = val; return askDay(); }
     if (key === 'date') { v.date = val; return askTime(); }
+    if (key === 'time' && /^slot:/.test(val)) { v.time = val.slice(5); v.slot = v.dateIso + ' ' + v.time; return askName(); }
     if (key === 'time') { if (val === 'own') { flow.wait = 'time'; bot('Напиши удобное время, например 19:30 или после 20.'); inp.placeholder = 'Время'; return; } v.time = val; return askName(); }
     if (key === 'sum') {
       if (val === 'own') { flow.wait = 'sum'; bot('Напиши сумму от 1 000 ₽.'); inp.placeholder = 'Сумма, ₽'; inp.setAttribute('inputmode', 'numeric'); return; }
