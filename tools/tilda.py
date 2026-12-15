@@ -23,7 +23,7 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Откуда Тильда берёт картинки, стили и скрипты. Переезд на российский хостинг:
 #   MIAU_STATIC=https://storage.yandexcloud.net/<бакет>/ python3 tools/tilda.py
-BASE = os.environ.get('MIAU_STATIC', 'https://nikitazhuravlev229-star.github.io/miau-site/')
+BASE = os.environ.get('MIAU_STATIC', 'https://storage.yandexcloud.net/miau-site-b1go8917/')
 
 # файл сайта → адрес страницы в Тильде
 PAGES = {
