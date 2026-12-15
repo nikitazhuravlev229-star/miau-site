@@ -492,3 +492,6 @@ html,body{overscroll-behavior-x:none}
   .price-intro>.price-photo:not(.price-photo-portrait){aspect-ratio:4/3}
   .price-direction>div:last-child{grid-area:tb}
 }
+
+/* тонировка внешних фото под палитру */
+.tone{filter:sepia(.3) saturate(.78) hue-rotate(-12deg) contrast(.95)}
