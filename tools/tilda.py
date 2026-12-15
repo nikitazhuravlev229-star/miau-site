@@ -83,8 +83,21 @@ def build(name):
     return out
 
 
+def stub(name):
+    """Заглушка для T123: подгружает живую страницу с GitHub Pages через assets/tilda-loader.js."""
+    return ('<!-- MIAU: ' + name + ' → ' + PAGES[name] + ' — живая подгрузка с GitHub Pages (tools/tilda.py). '
+            'Правки сайта появляются здесь сами, вставлять заново не нужно. -->\n'
+            '<div id="miau-root" style="min-height:100vh;background:#EFE4D6"></div>\n'
+            '<noscript><a href="' + BASE + name + '">MIAU — открыть сайт</a></noscript>\n'
+            '<script>(function(){var c=document.currentScript,s=document.createElement("script");'
+            's.src="' + BASE + 'assets/tilda-loader.js?m="+Math.floor(Date.now()/600000);'
+            's.setAttribute("data-page","' + name + '");c.parentNode.insertBefore(s,c.nextSibling);})();</script>\n')
+
+
 def main():
-    os.makedirs(os.path.join(ROOT, 'tilda'), exist_ok=True)
+    os.makedirs(os.path.join(ROOT, 'tilda', 'stub'), exist_ok=True)
+    for name in PAGES:
+        open(os.path.join(ROOT, 'tilda', 'stub', name), 'w', encoding='utf-8').write(stub(name))
     for name in PAGES:
         html = build(name)
         left = re.findall(r'(?:href|src)=["\'](?!https?:|/|#|mailto:|tel:|data:|javascript:)[^"\']+', html)
