@@ -13,6 +13,7 @@
 .v-fade .vf-ov{position:absolute;inset:0;pointer-events:none;contain:strict}
 .v-fade .vf-cut:not(.zoom),.v-fade:not(.js-fx) .vf-cut,.v-fade.js-fx .zoom.in.vf-cut{clip-path:inset(1px)}
 .v-fade .zr-frame .vf-cut{clip-path:inset(1px 0)}
+.v-fade .vf-hero .vf-cut,.v-fade .vf-hero picture.vf-cut > img{clip-path:inset(1px 0)!important}
 .v-fade .vf-mask{will-change:transform}
 /* в перетекании блоки идут без границ: убираем линии-разделители между секциями */
 .v-fade main > section{border-top:0!important;border-bottom:0!important}
