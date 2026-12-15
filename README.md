@@ -161,7 +161,7 @@ Leaflet + тайлы OpenStreetMap, тонированы фильтром в п�
 
 ## Тильда
 Сайт в Тильде (проект «ТЕСТ ВЛАД»): 13 страниц — /miau, /napravleniya, /body, /energy, /beauty, /connection, /soul, /manifest, /galereya, /komanda, /sertifikaty, /kontakty, /dokumenty. В каждой один блок T123.
-- С 15.12.2026 в T123 стоит заглушка `tilda/stub/<страница>.html`: она подключает `assets/tilda-loader.js`, который берёт свежую страницу с GitHub Pages, переписывает адреса (`assets/…` → GitHub, `body.html` → `/body`) и вставляет сайт. Любая правка в `main` (в том числе через `?edit`) появляется в Тильде сама примерно через 1–2 минуты; вставлять код заново не нужно.
+- С 15.12.2026 в T123 стоит заглушка `tilda/stub/<страница>.html`: она подключает `assets/tilda-loader.js` из бакета Yandex Object Storage `miau-site-b1go8917` (Россия; https://storage.yandexcloud.net/miau-site-b1go8917/), который берёт свежую страницу оттуда же, переписывает адреса (`assets/…` → бакет, `body.html` → `/body`) и вставляет сайт. Любая правка в `main` (в том числе через `?edit`) появляется в Тильде сама примерно через 1–2 минуты; вставлять код заново не нужно.
 - Минус: текст приходит скриптом, а не в HTML страницы Тильды. Google это читает, Яндекс — хуже. Перед запуском рекламы/SEO можно вернуть статические фрагменты `tilda/<страница>.html` (тот же скрипт `python3 tools/tilda.py` собирает оба варианта).
 - Адреса страниц Тильды — словарь `PAGES` в `tools/tilda.py` и в `assets/tilda-loader.js` (держать одинаковыми).
 ## Правка текстов прямо на сайте (?edit)
@@ -183,3 +183,9 @@ Leaflet + тайлы OpenStreetMap, тонированы фильтром в п�
 - Растяжка: unsplash.com/photos/a-woman-is-doing-a-yoga-pose-on-a-mat-MnrYmqIL1FE
 - Силовые: unsplash.com/photos/a-woman-in-a-sports-bra-holding-a-dumb-OB1BfxwwBHA
 - Танцы: unsplash.com/photos/a-young-woman-dancing-with-flowing-blonde-hair-sOYqoWidOFU
+
+## Российский хостинг (с 15.12.2026)
+- Посетители Тильды получают сайт из Yandex Object Storage, бакет `miau-site-b1go8917` (публичное чтение объектов, CORS `*` на GET/HEAD).
+- Выкладка: `.github/workflows/deploy-ru.yml` при каждом пуше в `main` синхронизирует `*.html` и `assets/` в бакет (сервисный аккаунт `miau-site-deploy`, роль `storage.editor` только на этот бакет; секреты репозитория S3_ENDPOINT, S3_BUCKET, S3_REGION, S3_IDENTIFICATOR/S3_KEY_ID, S3_SECRET).
+- GitHub остаётся местом хранения кода и режима правки `?edit` (только для редакторов).
+- Заявки: функция шлёт их в MAX напрямую, если заданы MAX_TOKEN и MAX_CHAT; иначе — в очередь LEADS_BUCKET, откуда их забирает VPS Hostinger → Telegram (временно, до подключения MAX).
